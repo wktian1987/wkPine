@@ -1,0 +1,82 @@
+//@version=6
+indicator("test_longshort")
+startTradeNdaysAgo = input.int(100, display = display.none)
+inFund = input.float(1000000, display = display.none)
+leverage = input.int(5, display = display.none)
+balanceLimit = input.float(0.6, display = display.none)
+varip int   scriptStartTime = timenow
+varip int   startTime = timenow - startTradeNdaysAgo * 24 * 60 * 60 * 1000
+varip float lInFund     = na
+varip float sInFund     = na
+varip float lPosition   = na
+varip float sPosition   = na
+varip float avgLPrice   = na
+varip float avgSPrice   = na
+varip float lastTradePrice  = na
+if na(lastTradePrice) and time > startTime
+    lastTradePrice  := close
+    avgLPrice       := lastTradePrice
+    avgSPrice       := lastTradePrice
+    lInFund         := 0.5 * inFund
+    sInFund         := lInFund
+    lPosition       := leverage * lInFund / lastTradePrice
+    sPosition       := lPosition
+float lValue = na(lPosition) ? na : lInFund +      lPosition * (close - avgLPrice)
+float sValue = na(sPosition) ? na : sInFund + -1 * sPosition * (close - avgSPrice)
+float allValue = lValue + sValue
+float lRatio = lValue / allValue
+float sRatio = 1 - lRatio
+varip int touchLTimes = 0
+varip int touchSTimes = 0
+varip color lRatioColor = color.blue
+varip color sRatioColor = color.blue 
+if (lRatio > balanceLimit)
+    touchLTimes += 1
+    lRatioColor := color.green
+    sRatioColor := color.red
+    float sellRatio     =  (lRatio - 0.5) / lRatio
+    float remainRatio   =  1 - sellRatio
+    float sellValue     =  lValue * sellRatio
+    lInFund     :=  remainRatio * lInFund
+    lPosition   :=  remainRatio * lPosition
+    lValue      :=  remainRatio * lValue
+    lastTradePrice  :=  close
+    float addSPosition = leverage * sellValue / lastTradePrice
+    avgSPrice   :=  (sPosition * avgSPrice + addSPosition * lastTradePrice) / (sPosition + addSPosition)
+    sInFund     :=  sInFund + sellValue
+    sPosition   :=  sPosition + addSPosition
+    sValue      :=  sInFund + -1 * sPosition * (close - avgSPrice)
+if (sRatio > balanceLimit)
+    touchSTimes += 1
+    lRatioColor := color.red
+    sRatioColor := color.green
+    float sellRatio     =  (sRatio - 0.5) / sRatio
+    float remainRatio   =  1 - sellRatio
+    float sellValue     =  sValue * sellRatio
+    sInFund     :=  remainRatio * sInFund
+    sPosition   :=  remainRatio * sPosition
+    sValue      :=  remainRatio * sValue
+    lastTradePrice  :=  close
+    float addLPosition = leverage * sellValue / lastTradePrice
+    avgLPrice   :=  (lPosition * avgLPrice + addLPosition * lastTradePrice) / (lPosition + addLPosition)
+    lInFund     :=  lInFund + sellValue
+    lPosition   :=  lPosition + addLPosition
+    lValue      :=  lInFund + lPosition * (close - avgLPrice)
+
+
+vP = allValue / inFund
+color color_vP = color.blue
+if vP > 1.01
+    color_vP := color.green
+if vP < 0.99
+    color_vP := color.red
+
+
+
+plot(touchLTimes, "touchLTimes" , display = display.none)
+plot(touchSTimes, "touchSTimes" , display = display.none)
+plot(allValue, "allValue" , display = display.none)
+plot(lValue , "lValue" , color.green , display = display.none)
+plot(sValue , "sValue" , color.red   , display = display.none)
+plot(lRatio, "lRatio", lRatioColor , display = display.none)
+plot(vP, "vP", color_vP , display = display.none)
