@@ -1,5 +1,5 @@
 //@version=6
-indicator("test_longshort")
+indicator("balanceLongShort")
 startTradeNdaysAgo = input.int(100, display = display.none)
 inFund = input.float(1000000, display = display.none)
 leverage = input.int(5, display = display.none)
