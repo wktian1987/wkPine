@@ -2,11 +2,11 @@
 indicator("stableX25")
 import Victortian1987/wk/164 as WK
 
-bool  isAuto = input.bool(true, "isAuto" , display = display.none)
+simple string IsAuto = input.string("YES", options = ["YES", "NO"] , display = display.none)
+simple bool isAuto = IsAuto == "YES"
 
-string EX = input.string("BUAQ", "EX")
+string EX = input.string("BUAQ")
 simple array<string> NickNames = str.split(EX, "")
-
 
 simple string symbol_initial0               = input.string("symbol_1"   , "symbol_initial0"         , options = ["getPrice" , "symbol_1", 'symbol_2', "symbol_3", "symbol_4"]    , group = "initial0", display = display.none)
 simple float  position_initial0             = input.float (1            , "position_initial0"       , minval = 0                                                    , group = "initial0", display = display.none)
@@ -24,7 +24,7 @@ simple int traceFromDay     = input.int   (5    , "D" , minval = 1    , maxval =
 simple int traceFromH       = input.int   (12   , "H" , minval = 0    , maxval = 23   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
 simple int traceFromM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
 simple int traceFromS       = input.int   (0    , "S" , minval = 0    , maxval = 59   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
-simple int UTC              = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
+simple int UTC              = input.int   (8    , "timezone" , minval = 0    , maxval = 12   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
 simple int startTime        = timestamp("UTC+" + str.tostring(UTC), traceFromYear, traceFromMonth, traceFromDay, traceFromH, traceFromM, traceFromS)
 varip  string startTimeString  =  str.format_time(startTime, timezone = "UTC+8")
 
@@ -344,7 +344,7 @@ simple int toAllocate_traceDay     = input.int   (5    , "D" , minval = 1    , m
 simple int toAllocate_traceH       = input.int   (12   , "H" , minval = 0    , maxval = 23   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
 simple int toAllocate_traceM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
 simple int toAllocate_traceS       = input.int   (0    , "S" , minval = 0    , maxval = 59   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
-simple int toAllocate_UTC          = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
+simple int toAllocate_UTC          = input.int   (8    , "timezone" , minval = 0    , maxval = 12   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
 simple int toAllocate_startTime    = timestamp("UTC+" + str.tostring(UTC), toAllocate_traceYear, toAllocate_traceMonth, toAllocate_traceDay, toAllocate_traceH, toAllocate_traceM, toAllocate_traceS)
 
 
