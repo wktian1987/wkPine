@@ -28,12 +28,12 @@ float lRatio = lValue / allValue
 float sRatio = 1 - lRatio
 varip int touchLTimes = 0
 varip int touchSTimes = 0
-varip color lRatioColor = color.blue
-varip color sRatioColor = color.blue 
+varip color color_lRatio = color.blue
+varip color color_sRatio = color.blue 
 if (lRatio > balanceLimit)
     touchLTimes += 1
-    lRatioColor := color.green
-    sRatioColor := color.red
+    color_lRatio := color.green
+    color_sRatio := color.red
     float sellRatio     =  (lRatio - 0.5) / lRatio
     float remainRatio   =  1 - sellRatio
     float sellValue     =  lValue * sellRatio
@@ -48,8 +48,8 @@ if (lRatio > balanceLimit)
     sValue      :=  sInFund + -1 * sPosition * (close - avgSPrice)
 if (sRatio > balanceLimit)
     touchSTimes += 1
-    lRatioColor := color.red
-    sRatioColor := color.green
+    color_lRatio := color.red
+    color_sRatio := color.green
     float sellRatio     =  (sRatio - 0.5) / sRatio
     float remainRatio   =  1 - sellRatio
     float sellValue     =  sValue * sellRatio
@@ -71,12 +71,14 @@ if vP > 1.01
 if vP < 0.99
     color_vP := color.red
 
+color color_lValue = color.green
+color color_sValue = color.red
 
 
 plot(touchLTimes, "touchLTimes" , display = display.none)
 plot(touchSTimes, "touchSTimes" , display = display.none)
-plot(allValue, "allValue" , display = display.none)
-plot(lValue , "lValue" , color.green , display = display.none)
-plot(sValue , "sValue" , color.red   , display = display.none)
-plot(lRatio, "lRatio", lRatioColor , display = display.none)
+plot(allValue   , "allValue"    , display = display.none)
+plot(lValue     , "lValue" , color_lValue , display = display.none)
+plot(sValue     , "sValue" , color_sValue , display = display.none)
+plot(lRatio, "lRatio", color_lRatio , display = display.none)
 plot(vP, "vP", color_vP , display = display.none)
