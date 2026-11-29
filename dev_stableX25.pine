@@ -13,6 +13,28 @@ simple string  symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = 
 simple string  symbol_3  =  input.symbol("CRYPTO:XAUTUSD"  , "symbol" , group = "symbol_3 initial" , display = display.none)
 simple string  symbol_4  =  input.symbol("CRYPTO:QQQXUSD"  , "symbol" , group = "symbol_4 initial" , display = display.none)
 
+simple int   seatInitial_symbol_1 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_1 initial" , display = display.none)
+simple int   seatInitial_symbol_2 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_2 initial" , display = display.none)
+simple int   seatInitial_symbol_3 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_3 initial" , display = display.none)
+simple int   seatInitial_symbol_4 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_4 initial" , display = display.none)
+
+simple float positionInitial_symbol_1 = input.float(0.250 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float positionInitial_symbol_2 = input.float(27307 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+simple float positionInitial_symbol_3 = input.float(8.210 , "position" , minval = 0 , group = "symbol_3 initial" , display = display.none)
+simple float positionInitial_symbol_4 = input.float(49.08 , "position" , minval = 0 , group = "symbol_4 initial" , display = display.none)
+
+simple float priceBuy1_symbol_1 = input.float(109231 , "priceBuy1" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float priceBuy1_symbol_2 = input.float(1      , "priceBuy1" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+simple float priceBuy1_symbol_3 = input.float(3326   , "priceBuy1" , minval = 0 , group = "symbol_3 initial" , display = display.none)
+simple float priceBuy1_symbol_4 = input.float(556.4  , "priceBuy1" , minval = 0 , group = "symbol_4 initial" , display = display.none)
+
+simple float priceToChangeBuy1_symbol_1 = input.float(1              , "priceToChangeBuy1" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float priceToChangeBuy1_symbol_2 = input.float(0.000009157    , "priceToChangeBuy1" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+simple float priceToChangeBuy1_symbol_3 = input.float(0.03045        , "priceToChangeBuy1" , minval = 0 , group = "symbol_3 initial" , display = display.none)
+simple float priceToChangeBuy1_symbol_4 = input.float(0.005094       , "priceToChangeBuy1" , minval = 0 , group = "symbol_4 initial" , display = display.none)
+
+
+
 simple float eachSymbolPctTarget    = input.float(0.25 , "eachSymbolPctTarget"  , group = "value_pct_limit" , display = display.none)
 simple float value_pct_max_limit    = input.float(0.3  , "value_pct_max_limit"  , group = "value_pct_limit" , display = display.none)
 simple float value_pct_min_limit    = input.float(0.2  , "value_pct_min_limit"  , group = "value_pct_limit" , display = display.none)
@@ -55,10 +77,7 @@ simple string  symbol_chg  =  symbol_chg_is_1 ? symbol_1 :
                               symbol_chg_is_3 ? symbol_3 :
                               symbol_chg_is_4 ? symbol_4 : na
 
-simple int   seatInitial_symbol_1 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_1 initial" , display = display.none)
-simple int   seatInitial_symbol_2 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_2 initial" , display = display.none)
-simple int   seatInitial_symbol_3 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_3 initial" , display = display.none)
-simple int   seatInitial_symbol_4 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_4 initial" , display = display.none)
+
 varip  int   seat_symbol_1          =  seatInitial_symbol_1
 varip  int   seat_symbol_2          =  seatInitial_symbol_2
 varip  int   seat_symbol_3          =  seatInitial_symbol_3
@@ -66,26 +85,12 @@ varip  int   seat_symbol_4          =  seatInitial_symbol_4
 
 varip  bool  thereSeatChange            =  false
 
-simple float positionInitial_symbol_1 = input.float(0.250 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
-simple float positionInitial_symbol_2 = input.float(27307 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
-simple float positionInitial_symbol_3 = input.float(8.210 , "position" , minval = 0 , group = "symbol_3 initial" , display = display.none)
-simple float positionInitial_symbol_4 = input.float(49.08 , "position" , minval = 0 , group = "symbol_4 initial" , display = display.none)
 varip  float position_symbol_1          =  positionInitial_symbol_1
 varip  float position_symbol_2          =  positionInitial_symbol_2
 varip  float position_symbol_3          =  positionInitial_symbol_3
 varip  float position_symbol_4          =  positionInitial_symbol_4
 
 varip  bool  therePositionChange        =  false
-
-simple float priceBuy1_symbol_1 = input.float(109231 , "priceBuy1" , minval = 0 , group = "symbol_1 initial" , display = display.none)
-simple float priceBuy1_symbol_2 = input.float(1      , "priceBuy1" , minval = 0 , group = "symbol_2 initial" , display = display.none)
-simple float priceBuy1_symbol_3 = input.float(3326   , "priceBuy1" , minval = 0 , group = "symbol_3 initial" , display = display.none)
-simple float priceBuy1_symbol_4 = input.float(556.4  , "priceBuy1" , minval = 0 , group = "symbol_4 initial" , display = display.none)
-
-simple float priceToChangeBuy1_symbol_1 = input.float(1              , "priceToChangeBuy1" , minval = 0 , group = "symbol_1 initial" , display = display.none)
-simple float priceToChangeBuy1_symbol_2 = input.float(0.000009157    , "priceToChangeBuy1" , minval = 0 , group = "symbol_2 initial" , display = display.none)
-simple float priceToChangeBuy1_symbol_3 = input.float(0.03045        , "priceToChangeBuy1" , minval = 0 , group = "symbol_3 initial" , display = display.none)
-simple float priceToChangeBuy1_symbol_4 = input.float(0.005094       , "priceToChangeBuy1" , minval = 0 , group = "symbol_4 initial" , display = display.none)
 
 varip  float priceBuy_symbol_1  =  seat_symbol_1<0.1  ?  0  :  priceBuy1_symbol_1
 varip  float priceBuy_symbol_2  =  seat_symbol_2<0.1  ?  0  :  priceBuy1_symbol_2
