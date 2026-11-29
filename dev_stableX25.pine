@@ -8,6 +8,15 @@ simple bool isAuto = IsAuto == "YES"
 string EX = input.string("BUAQ")
 simple array<string> NickNames = str.split(EX, "")
 
+simple string  symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
+simple string  symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
+simple string  symbol_3  =  input.symbol("CRYPTO:XAUTUSD"  , "symbol" , group = "symbol_3 initial" , display = display.none)
+simple string  symbol_4  =  input.symbol("CRYPTO:QQQXUSD"  , "symbol" , group = "symbol_4 initial" , display = display.none)
+
+simple float eachSymbolPctTarget    = input.float(0.25 , "eachSymbolPctTarget"  , group = "value_pct_limit" , display = display.none)
+simple float value_pct_max_limit    = input.float(0.3  , "value_pct_max_limit"  , group = "value_pct_limit" , display = display.none)
+simple float value_pct_min_limit    = input.float(0.2  , "value_pct_min_limit"  , group = "value_pct_limit" , display = display.none)
+
 simple string symbol_initial0               = input.string("symbol_1"   , "symbol_initial0"         , options = ["getPrice" , "symbol_1", 'symbol_2', "symbol_3", "symbol_4"]    , group = "initial0", display = display.none)
 simple float  position_initial0             = input.float (1            , "position_initial0"       , minval = 0                                                    , group = "initial0", display = display.none)
 simple float  Priceinitial0_symbol_initial0 = input.float (109231       , "Priceinitial0_symbol_initial0"   , minval = 0                                            , group = "initial0", display = display.none)
@@ -17,25 +26,24 @@ simple float  PriceInitial0_symbol_chg      = input.float (109231       , "Price
 simple float  fundInitial0                  =  position_initial0 * Priceinitial0_symbol_initial0
 simple float  equalToInitial0_Symbol_chg    =  fundInitial0 / PriceInitial0_symbol_chg
 
-
 simple int traceFromYear    = input.int   (2025 , "Y" , minval = 1970 , maxval = 2026 , inline = "traceFrom"    , group = "traceFrom" , display = display.none    )
 simple int traceFromMonth   = input.int   (7    , "M" , minval = 1    , maxval = 12   , inline = "traceFrom"    , group = "traceFrom" , display = display.none    )
 simple int traceFromDay     = input.int   (5    , "D" , minval = 1    , maxval = 31   , inline = "traceFrom"    , group = "traceFrom" , display = display.none    )
 simple int traceFromH       = input.int   (12   , "H" , minval = 0    , maxval = 23   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
 simple int traceFromM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
-simple int traceFromS       = input.int   (0    , "S" , minval = 0    , maxval = 59   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
-simple int UTC              = input.int   (8    , "timezone" , minval = 0    , maxval = 12   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
-simple int startTime        = timestamp("UTC+" + str.tostring(UTC), traceFromYear, traceFromMonth, traceFromDay, traceFromH, traceFromM, traceFromS)
+simple int UTC              = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
+simple int startTime        = timestamp("UTC+" + str.tostring(UTC), traceFromYear, traceFromMonth, traceFromDay, traceFromH, traceFromM, 0)
 varip  string startTimeString  =  str.format_time(startTime, timezone = "UTC+8")
 
-simple float eachSymbolPctTarget    = input.float(0.25 , "eachSymbolPctTarget"  , group = "value_pct_limit" , display = display.none)
-simple float value_pct_max_limit    = input.float(0.3  , "value_pct_max_limit"  , group = "value_pct_limit" , display = display.none)
-simple float value_pct_min_limit    = input.float(0.2  , "value_pct_min_limit"  , group = "value_pct_limit" , display = display.none)
+simple int toAllocate_traceYear    = input.int   (2025 , "Y" , minval = 1970 , maxval = 2026 , inline = "toAllocate_trace"    , group = "toAllocate_trace" , display = display.none    )
+simple int toAllocate_traceMonth   = input.int   (7    , "M" , minval = 1    , maxval = 12   , inline = "toAllocate_trace"    , group = "toAllocate_trace" , display = display.none    )
+simple int toAllocate_traceDay     = input.int   (5    , "D" , minval = 1    , maxval = 31   , inline = "toAllocate_trace"    , group = "toAllocate_trace" , display = display.none    )
+simple int toAllocate_traceH       = input.int   (12   , "H" , minval = 0    , maxval = 23   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
+simple int toAllocate_traceM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
+simple int toAllocate_UTC          = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
+simple int toAllocate_startTime    = timestamp("UTC+" + str.tostring(toAllocate_UTC), toAllocate_traceYear, toAllocate_traceMonth, toAllocate_traceDay, toAllocate_traceH, toAllocate_traceM, 0)
 
-simple string  symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
-simple string  symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
-simple string  symbol_3  =  input.symbol("CRYPTO:XAUTUSD"  , "symbol" , group = "symbol_3 initial" , display = display.none)
-simple string  symbol_4  =  input.symbol("CRYPTO:QQQXUSD"  , "symbol" , group = "symbol_4 initial" , display = display.none)
+
 
 simple bool    symbol_chg_is_1  =  choice_symbol_chg == "symbol_1"  ?  true  :  false
 simple bool    symbol_chg_is_2  =  choice_symbol_chg == "symbol_2"  ?  true  :  false
@@ -337,16 +345,6 @@ if initiated and canTrading and ( toChange_symbol_1 or toChange_symbol_2 or toCh
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-simple int toAllocate_traceYear    = input.int   (2025 , "Y" , minval = 1970 , maxval = 2026 , inline = "toAllocate_trace"    , group = "toAllocate_trace" , display = display.none    )
-simple int toAllocate_traceMonth   = input.int   (7    , "M" , minval = 1    , maxval = 12   , inline = "toAllocate_trace"    , group = "toAllocate_trace" , display = display.none    )
-simple int toAllocate_traceDay     = input.int   (5    , "D" , minval = 1    , maxval = 31   , inline = "toAllocate_trace"    , group = "toAllocate_trace" , display = display.none    )
-simple int toAllocate_traceH       = input.int   (12   , "H" , minval = 0    , maxval = 23   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
-simple int toAllocate_traceM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
-simple int toAllocate_traceS       = input.int   (0    , "S" , minval = 0    , maxval = 59   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
-simple int toAllocate_UTC          = input.int   (8    , "timezone" , minval = 0    , maxval = 12   , inline = "toAllocate_traceT"   , group = "toAllocate_trace" , display = display.none    )
-simple int toAllocate_startTime    = timestamp("UTC+" + str.tostring(UTC), toAllocate_traceYear, toAllocate_traceMonth, toAllocate_traceDay, toAllocate_traceH, toAllocate_traceM, toAllocate_traceS)
-
 
 varip float virtualPosition_1_toAllocate_1      =  na
 varip float virtualPosition_2_toAllocate_2      =  na
