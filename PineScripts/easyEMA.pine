@@ -1,0 +1,18 @@
+//@version=6
+indicator("easyEMA", overlay=true)
+
+overTimeBarN = input.int(14)
+
+float stdEMA = ta.ema(close, overTimeBarN)
+
+EasyEMA(float val, int overBarN) =>
+    var easyEMA = val
+    float alpha = 2.0 / (overTimeBarN + 1)
+    if true
+        easyEMA := val * alpha + easyEMA * (1-alpha)
+    easyEMA
+
+float easyEMA = EasyEMA(close, overTimeBarN)
+
+plot(easyEMA, title="easyEMA", color=color.blue, linewidth=2)
+plot(stdEMA, 'stdEMA')
