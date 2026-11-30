@@ -37,9 +37,9 @@ float fundingRate = frPrimary
 if na(fundingRate) and ifNoThen2nd
     fundingRate := frSecond
 
-plot(frPrimary * 100 , "frPrimary", precision = 3 , format = format.percent , style = plot.style_stepline)
-plot(frSecond  * 100 , "frSecond", precision = 3 , format = format.percent , style = plot.style_stepline)
-plot(fundingRate * 100 , "fundingRate", precision = 3 , format = format.percent , style = plot.style_stepline)
+plot(frPrimary   * 100 , "frPrimary"  , frPrimary > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
+plot(frSecond    * 100 , "frSecond"   , frPrimary > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
+plot(fundingRate * 100 , "fundingRate", frPrimary > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
 
 if barstate.isrealtime and barstate.isconfirmed
     string alertMessage = SYMINFO + 
