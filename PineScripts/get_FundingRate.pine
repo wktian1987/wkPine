@@ -5,40 +5,30 @@ indicator("fundingRate")
 string IfNoThenAlter       = input.string("NO" , options = ["NO", "YES"]                )
 string AlterEX             = input.string("NO" , options = ["NO","BINANCE", "OKX"]      )
 string AlterCurrency       = input.string("NO" , options = ["NO","USDT", "USDC", "USD"] )
-
-
-
 Get_FundingRate(string IfNoThenAlter        =  "NO"     ,
                 string AlterEX              =  "NO"     ,
                 string AlterCurrency        =  "NO"     ) =>
-
     if not str.endswith(syminfo.tickerid, ".P")
         runtime.error("Get_FundingRate() error: not a Perp")
-
     // 获取资金费率
     // 当前交易所和当前标的
     string thisFrSymbol = syminfo.tickerid + "_FR"
     float frThis = request.security(thisFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
-
     // 强制指定 交易所 的永续合约资金费率
     string alterEX          = AlterEX       == "NO" ? syminfo.prefix   : AlterEX
     string alterCurrency    = AlterCurrency == "NO" ? syminfo.currency : AlterCurrency
     string alterFrSymbol      = alterEX + ":" + syminfo.basecurrency + alterCurrency + ".P_FR"
     float frAlter = request.security(alterFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
-
     float fundingRate = frThis
     if na(fundingRate) and (IfNoThenAlter == "YES")
         fundingRate := frAlter
-    
     [frThis,alterFrSymbol, frAlter, fundingRate]
 
 [frThis, alterFrSymbol, frAlter, fundingRate] = Get_FundingRate (IfNoThenAlter, AlterEX, AlterCurrency)
-
 // 可以嵌套request.security，来获取其他标的的资金费率
 // 例如：获取BINANCE:BTCUSDT.P的资金费率
 // string testSymbol = input.symbol("BINANCE:BTCUSDT.P")
 // [frThis, alterFrSymbol, frAlter, fundingRate] = request.security(testSymbol, timeframe.main_period, Get_FundingRate (IfNoThenAlter, AlterEX, AlterCurrency) )
-
 plot(frThis      * 100 , "frThis"     , frThis      > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
 plot(frAlter     * 100 , "frAlter"    , frAlter     > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
 plot(fundingRate * 100 , "fundingRate", fundingRate > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
