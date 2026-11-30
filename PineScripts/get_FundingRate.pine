@@ -1,0 +1,52 @@
+//@version=6
+
+indicator("fundingRate")
+
+string IfNoThen2nd          = input.string("NO" , options = ["NO", "YES"]                )
+string SecondEX             = input.string("NO" , options = ["NO","BINANCE", "OKX"]      )
+string SecondCurrency       = input.string("NO" , options = ["NO","USDT", "USDC", "USD"] )
+
+simple string SYMINFO_tickerid          = syminfo.tickerid
+simple string SYMINFO_prefix            = syminfo.prefix
+simple string SYMINFO_ticker            = syminfo.ticker
+simple string SYMINFO_basecurrency      = syminfo.basecurrency
+simple string SYMINFO_currency          = syminfo.currency
+
+simple bool isPerp = str.endswith(SYMINFO_tickerid, ".P")
+
+simple bool ifNoThen2nd = IfNoThen2nd == "YES"
+
+simple string secondEX          = SecondEX       == "NO" ? SYMINFO_prefix   : SecondEX
+simple string secondCurrency    = SecondCurrency == "NO" ? SYMINFO_currency : SecondCurrency
+simple string secondFrSymbol    = secondEX + ":" + SYMINFO_basecurrency + secondCurrency + ".P_FR"
+
+simple string SYMINFO =  "syminfo: "                                + '\n' +
+                         "tickerid: "       + SYMINFO_tickerid      + '\n' +
+                         "prefix: "         + SYMINFO_prefix        + '\n' +
+                         "ticker: "         + SYMINFO_ticker        + '\n' +
+                         "basecurrency: "   + SYMINFO_basecurrency  + '\n' +
+                         "currency: "       + SYMINFO_currency      + '\n\n'
+
+// 获取资金费率
+// 优先尝试：当前交易所和当前标的
+float frPrimary = request.security(SYMINFO_tickerid + "_FR", timeframe.main_period, close, ignore_invalid_symbol = true)
+// 备选方案：强制指定 交易所 的永续合约资金费率
+float frSecond = request.security(secondFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
+
+float fundingRate = frPrimary
+if na(fundingRate) and ifNoThen2nd
+    fundingRate := frSecond
+
+plot(frPrimary * 100 , "frPrimary", precision = 3 , format = format.percent , style = plot.style_stepline)
+plot(frSecond  * 100 , "frSecond", precision = 3 , format = format.percent , style = plot.style_stepline)
+plot(fundingRate * 100 , "fundingRate", precision = 3 , format = format.percent , style = plot.style_stepline)
+
+if barstate.isrealtime and barstate.isconfirmed
+    string alertMessage = SYMINFO + 
+                          "frPrimary: " + str.tostring(frPrimary*100) + '%' + '\n\n' +
+                          "secondFrSymbol:" + secondFrSymbol + ' ; ' + "frSecond: " + str.tostring(frSecond*100) + '%'
+    alert(alertMessage, alert.freq_all)
+
+
+
+

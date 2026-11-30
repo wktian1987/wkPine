@@ -1,6 +1,34 @@
 //@version=6
 
-indicator("balanceLongShort")
+indicator("stableX2")
+
+simple string IsAuto = input.string("YES", options = ["YES", "NO"] , display = display.none)
+simple bool isAuto = IsAuto == "YES"
+
+simple string  symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
+simple string  symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
+
+simple int   seatInitial_symbol_1 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_1 initial" , display = display.none)
+simple int   seatInitial_symbol_2 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_2 initial" , display = display.none)
+
+simple float positionInitial_symbol_1 = input.float(0.250 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float positionInitial_symbol_2 = input.float(27307 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+
+simple float priceBuy1_symbol_1 = input.float(109231 , "priceBuy1" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float priceBuy1_symbol_2 = input.float(1      , "priceBuy1" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+
+simple float priceToChangeBuy1_symbol_1 = input.float(1              , "priceToChangeBuy1" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float priceToChangeBuy1_symbol_2 = input.float(0.000009157    , "priceToChangeBuy1" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+
+
+
+
+
+
+
+
+
+
 
 startTradeNdaysAgo  = input.int  (100     , minval = 10     , display = display.none)
 tradingDays         = input.int  (10000   , minval = 10     , display = display.none)

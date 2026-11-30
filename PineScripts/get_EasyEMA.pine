@@ -1,5 +1,5 @@
 //@version=6
-indicator("easyEMA", overlay=true)
+indicator("EasyEMA", overlay=true)
 
 overTimeBarN = input.int(14)
 

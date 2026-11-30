@@ -1,5 +1,5 @@
 //@version=6
-indicator("stableX25")
+indicator("balance_StableX25")
 import Victortian1987/wk/164 as WK
 
 simple string IsAuto = input.string("YES", options = ["YES", "NO"] , display = display.none)
