@@ -2,49 +2,59 @@
 
 indicator("fundingRate")
 
-string IfNoThen2nd          = input.string("NO" , options = ["NO", "YES"]                )
-string SecondEX             = input.string("NO" , options = ["NO","BINANCE", "OKX"]      )
-string SecondCurrency       = input.string("NO" , options = ["NO","USDT", "USDC", "USD"] )
+string IfNoThenAlter       = input.string("NO" , options = ["NO", "YES"]                )
+string AlterEX             = input.string("NO" , options = ["NO","BINANCE", "OKX"]      )
+string AlterCurrency       = input.string("NO" , options = ["NO","USDT", "USDC", "USD"] )
 
-simple string SYMINFO_tickerid          = syminfo.tickerid
-simple string SYMINFO_prefix            = syminfo.prefix
-simple string SYMINFO_ticker            = syminfo.ticker
-simple string SYMINFO_basecurrency      = syminfo.basecurrency
-simple string SYMINFO_currency          = syminfo.currency
 
-simple bool isPerp = str.endswith(SYMINFO_tickerid, ".P")
 
-simple bool ifNoThen2nd = IfNoThen2nd == "YES"
+Get_FundingRate(string IfNoThenAlter        =  "NO"     ,
+                string AlterEX              =  "NO"     ,
+                string AlterCurrency        =  "NO"     ) =>
 
-simple string secondEX          = SecondEX       == "NO" ? SYMINFO_prefix   : SecondEX
-simple string secondCurrency    = SecondCurrency == "NO" ? SYMINFO_currency : SecondCurrency
-simple string secondFrSymbol    = secondEX + ":" + SYMINFO_basecurrency + secondCurrency + ".P_FR"
+    if not str.endswith(syminfo.tickerid, ".P")
+        runtime.error("Get_FundingRate() error: not a Perp")
+
+    // 获取资金费率
+    // 当前交易所和当前标的
+    string thisFrSymbol = syminfo.tickerid + "_FR"
+    float frThis = request.security(thisFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
+
+    // 强制指定 交易所 的永续合约资金费率
+    string alterEX          = AlterEX       == "NO" ? syminfo.prefix   : AlterEX
+    string alterCurrency    = AlterCurrency == "NO" ? syminfo.currency : AlterCurrency
+    string alterFrSymbol      = alterEX + ":" + syminfo.basecurrency + alterCurrency + ".P_FR"
+    float frAlter = request.security(alterFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
+
+    float fundingRate = frThis
+    if na(fundingRate) and (IfNoThenAlter == "YES")
+        fundingRate := frAlter
+    
+    [frThis,alterFrSymbol, frAlter, fundingRate]
+
+[frThis, alterFrSymbol, frAlter, fundingRate] = Get_FundingRate (IfNoThenAlter, AlterEX, AlterCurrency)
+
+// 可以嵌套request.security，来获取其他标的的资金费率
+// 例如：获取BINANCE:BTCUSDT.P的资金费率
+// string testSymbol = input.symbol("BINANCE:BTCUSDT.P")
+// [frThis, alterFrSymbol, frAlter, fundingRate] = request.security(testSymbol, timeframe.main_period, Get_FundingRate (IfNoThenAlter, AlterEX, AlterCurrency) )
+
+plot(frThis      * 100 , "frThis"     , frThis      > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
+plot(frAlter     * 100 , "frAlter"    , frAlter     > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
+plot(fundingRate * 100 , "fundingRate", fundingRate > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
+
 
 simple string SYMINFO =  "syminfo: "                                + '\n' +
-                         "tickerid: "       + SYMINFO_tickerid      + '\n' +
-                         "prefix: "         + SYMINFO_prefix        + '\n' +
-                         "ticker: "         + SYMINFO_ticker        + '\n' +
-                         "basecurrency: "   + SYMINFO_basecurrency  + '\n' +
-                         "currency: "       + SYMINFO_currency      + '\n\n'
-
-// 获取资金费率
-// 优先尝试：当前交易所和当前标的
-float frPrimary = request.security(SYMINFO_tickerid + "_FR", timeframe.main_period, close, ignore_invalid_symbol = true)
-// 备选方案：强制指定 交易所 的永续合约资金费率
-float frSecond = request.security(secondFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
-
-float fundingRate = frPrimary
-if na(fundingRate) and ifNoThen2nd
-    fundingRate := frSecond
-
-plot(frPrimary   * 100 , "frPrimary"  , frPrimary > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
-plot(frSecond    * 100 , "frSecond"   , frPrimary > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
-plot(fundingRate * 100 , "fundingRate", frPrimary > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
+                         "tickerid: "       + syminfo.tickerid      + '\n' +
+                         "prefix: "         + syminfo.prefix        + '\n' +
+                         "ticker: "         + syminfo.ticker        + '\n' +
+                         "basecurrency: "   + syminfo.basecurrency  + '\n' +
+                         "currency: "       + syminfo.currency      + '\n\n'
 
 if barstate.isrealtime and barstate.isconfirmed
     string alertMessage = SYMINFO + 
-                          "frPrimary: " + str.tostring(frPrimary*100) + '%' + '\n\n' +
-                          "secondFrSymbol:" + secondFrSymbol + ' ; ' + "frSecond: " + str.tostring(frSecond*100) + '%'
+                          "frThis: " + str.tostring(frThis*100) + '%' + '\n\n' +
+                          "alterFrSymbol:" + alterFrSymbol + ' ; ' + "frAlter: " + str.tostring(frAlter*100) + '%'
     alert(alertMessage, alert.freq_all)
 
 
