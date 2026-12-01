@@ -2,11 +2,13 @@
 
 indicator("stableX2")
 
-simple string IsAuto = input.string("YES", options = ["YES", "NO"] , display = display.none)
-simple bool isAuto = IsAuto == "YES"
+const int allSeats = 2
+simple float eachTargetProportion = 1 / allSeats
 
-simple string  symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
-simple string  symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
+
+
+simple string  Symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
+simple string  Symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
 
 simple int   Initial_seat_symbol_1 = input.int(2 , "seat" , minval = 0 , maxval=2 , group = "symbol_1 initial" , display = display.none)
 simple int   Initial_seat_symbol_2 = input.int(0 , "seat" , minval = 0 , maxval=2 , group = "symbol_2 initial" , display = display.none)
@@ -20,22 +22,34 @@ simple float Initial_priceBuy_symbol_2 = input.float(0      , "priceBuy" , minva
 simple float Initial_priceToChangeBuy_symbol_1 = input.float(1 , "priceToChangeBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
 simple float Initial_priceToChangeBuy_symbol_2 = input.float(0 , "priceToChangeBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 
-simple string symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2"], display = display.none)
+simple string Symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2"], group = "others", display = display.none)
+simple string Symbol_2_byMain = input.string('bySpecified' , options = ['YES', 'bySpecified'], group = 'others' ,display = display.none)
 
-startTradeNdaysAgo  = input.int  (100     , minval = 10     , display = display.none)
-tradingDays         = input.int  (10000   , minval = 10     , display = display.none)
-balanceLimit        = input.float(0.6     , minval = 0.51   , display = display.none)
+simple string IsAuto = input.string("YES", options = ["YES", "NO"], group = "others", display = display.none)
+simple bool isAuto = IsAuto == "YES"
+
+startTradeNdaysAgo  = input.int  (100     , minval = 10  , group = "others" , display = display.none)
+tradingDays         = input.int  (10000   , minval = 10  , group = "others" , display = display.none)
+balanceLimit        = input.float(0.6     , minval = 0.5 , group = "others" , display = display.none)
 
 var int scriptStartTime =  na
 var int startTime       =  na
 var int endTime         =  na
 
+var string symbol_toChange = ''
+var string symbol_1 = ''
+var string symbol_2 = ''
+
 if barstate.isfirst
-    if not (Initial_seat_symbol_1 + Initial_seat_symbol_2 == 2)
+    if not (Initial_seat_symbol_1 + Initial_seat_symbol_2 == allSeats)
         runtime.error("Initial_seat_symbol_1 + Initial_seat_symbol_2 must be 2")
     scriptStartTime :=  timenow
     startTime       :=  scriptStartTime - startTradeNdaysAgo * 24 * 60 * 60 * 1000
     endTime         :=  startTime + tradingDays * 24 * 60 * 60 * 1000
+    symbol_1        :=  Symbol_1
+    symbol_2        :=  Symbol_2_byMain == 'bySpecified' ? Symbol_2 : syminfo.tickerid
+    symbol_toChange :=  Symbol_toChange == 'symbol_1' ? symbol_1 : symbol_toChange
+    symbol_toChange :=  Symbol_toChange == 'symbol_2' ? symbol_2 : symbol_toChange
 
 
 int  operateTime    = barstate.isrealtime ? timenow : time_close
@@ -78,26 +92,37 @@ float virtual_value_symbol_2 = virtual_position_symbol_2 * price_symbol_2
 float virtual_proportion_symbol_1 = virtual_value_symbol_1 / allValue
 float virtual_proportion_symbol_2 = virtual_value_symbol_2 / allValue
 
-bool toReCalculateVirtual = false
 if inTradingTime and seat_symbol_1 == 0 and na(virtual_position_symbol_1)
-    toReCalculateVirtual := true
-    virtual_position_symbol_1 := 0.5 * allValue / price_symbol_1
+    virtual_position_symbol_1   :=  eachTargetProportion * allValue / price_symbol_1
+    virtual_value_symbol_1      :=  eachTargetProportion * allValue
+    virtual_proportion_symbol_1 :=  eachTargetProportion
 if inTradingTime and seat_symbol_2 == 0 and na(virtual_position_symbol_2)
-    toReCalculateVirtual := true
-    virtual_position_symbol_2 := 0.5 * allValue / price_symbol_2
-if virtual_proportion_symbol_1 > balanceLimit
-    toReCalculateVirtual := true
-    virtual_position_symbol_1 := 0.5 * allValue / price_symbol_1
-if virtual_proportion_symbol_2 > balanceLimit
-    toReCalculateVirtual := true
-    virtual_position_symbol_2 := 0.5 * allValue / price_symbol_2
-if toReCalculateVirtual
-    virtual_value_symbol_1 := 0.5 * allValue
-    virtual_value_symbol_2 := 0.5 * allValue
-    virtual_proportion_symbol_1 := 0.5
-    virtual_proportion_symbol_2 := 0.5
+    virtual_position_symbol_2   :=  eachTargetProportion * allValue / price_symbol_2
+    virtual_value_symbol_2      :=  eachTargetProportion * allValue
+    virtual_proportion_symbol_2 :=  eachTargetProportion
+if virtual_proportion_symbol_1 > eachTargetProportion
+    virtual_position_symbol_1   :=  eachTargetProportion * allValue / price_symbol_1
+    virtual_value_symbol_1      :=  eachTargetProportion * allValue
+    virtual_proportion_symbol_1 :=  eachTargetProportion
+if virtual_proportion_symbol_2 > eachTargetProportion
+    virtual_position_symbol_2   :=  eachTargetProportion * allValue / price_symbol_2
+    virtual_value_symbol_2      :=  eachTargetProportion * allValue
+    virtual_proportion_symbol_2 :=  eachTargetProportion
 
-bool toBalance              = proportion_symbol_1 > balanceLimit or proportion_symbol_2 > balanceLimit
+bool toBalance = false
+if seat_symbol_1 > 0
+    float this_seatProportion = proportion_symbol_1 / seat_symbol_1
+    bool  this_toBalance = false
+    this_toBalance := this_seatProportion > balanceLimit        ? true : this_toBalance
+    this_toBalance := this_seatProportion < (1-balanceLimit)    ? true : this_toBalance
+    toBalance := this_toBalance ? true : toBalance
+if seat_symbol_2 > 0
+    float this_seatProportion = proportion_symbol_2 / seat_symbol_2
+    bool  this_toBalance = false
+    this_toBalance := this_seatProportion > balanceLimit        ? true : this_toBalance
+    this_toBalance := this_seatProportion < (1-balanceLimit)    ? true : this_toBalance
+    toBalance := this_toBalance ? true : toBalance
+
 bool toAllocate_symbol_1    = seat_symbol_1 == 0 and virtual_proportion_symbol_1 < (1-balanceLimit)
 bool toAllocate_symbol_2    = seat_symbol_2 == 0 and virtual_proportion_symbol_2 < (1-balanceLimit)
 
@@ -107,8 +132,8 @@ if isAuto and inTradingTime and toAllocate_symbol_2
     virtual_position_symbol_2 := na
 
 if isAuto and inTradingTime and (toBalance or toAllocate_symbol_1 or toAllocate_symbol_2)
-    float new_position_symbol_1 = 0.5 * allValue / price_symbol_1
-    float new_position_symbol_2 = 0.5 * allValue / price_symbol_2
+    float new_position_symbol_1 = eachTargetProportion * allValue / price_symbol_1
+    float new_position_symbol_2 = eachTargetProportion * allValue / price_symbol_2
     float newAdd_position_symbol_1 = new_position_symbol_1 - position_symbol_1
     float newAdd_position_symbol_2 = new_position_symbol_2 - position_symbol_2
     seat_symbol_1       :=  1
@@ -121,10 +146,10 @@ if isAuto and inTradingTime and (toBalance or toAllocate_symbol_1 or toAllocate_
     priceToChangeBuy_symbol_2 :=  symbol_toChange == symbol_2 ? 1 : priceToChangeBuy_symbol_2
     position_symbol_1   :=  new_position_symbol_1
     position_symbol_2   :=  new_position_symbol_2
-    value_symbol_1      :=  0.5 * allValue
+    value_symbol_1      :=  eachTargetProportion * allValue
     value_symbol_2      :=  value_symbol_1
-    proportion_symbol_1 :=  0.5
-    proportion_symbol_2 :=  0.5
+    proportion_symbol_1 :=  eachTargetProportion
+    proportion_symbol_2 :=  eachTargetProportion
 
 
 // total value multiple
