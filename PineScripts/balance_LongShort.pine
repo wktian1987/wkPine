@@ -1,6 +1,6 @@
 //@version=6
 
-indicator("balanceLongShort")
+indicator("balance_LongShort")
 
 startTradeNdaysAgo  = input.int  (100     , minval = 10     , display = display.none)
 tradingDays         = input.int  (10000   , minval = 10     , display = display.none)

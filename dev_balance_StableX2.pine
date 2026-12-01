@@ -1,0 +1,187 @@
+//@version=6
+
+indicator("stableX2")
+
+const int allSeats = 2
+simple float eachTargetProportion = 1 / allSeats
+
+
+
+simple string  Symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
+simple string  Symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
+
+simple int   Initial_seat_symbol_1 = input.int(2 , "seat" , minval = 0 , maxval=2 , group = "symbol_1 initial" , display = display.none)
+simple int   Initial_seat_symbol_2 = input.int(0 , "seat" , minval = 0 , maxval=2 , group = "symbol_2 initial" , display = display.none)
+
+simple float Initial_position_symbol_1 = input.float(1 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float Initial_position_symbol_2 = input.float(0 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+
+simple float Initial_priceBuy_symbol_1 = input.float(100000 , "priceBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float Initial_priceBuy_symbol_2 = input.float(0      , "priceBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+
+simple float Initial_priceToChangeBuy_symbol_1 = input.float(1 , "priceToChangeBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float Initial_priceToChangeBuy_symbol_2 = input.float(0 , "priceToChangeBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+
+simple string Symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2"], group = "others", display = display.none)
+simple string Symbol_2_byMain = input.string('bySpecified' , options = ['YES', 'bySpecified'], group = 'others' ,display = display.none)
+
+simple string IsAuto = input.string("YES", options = ["YES", "NO"], group = "others", display = display.none)
+simple bool isAuto = IsAuto == "YES"
+
+startTradeNdaysAgo  = input.int  (100     , minval = 10  , group = "others" , display = display.none)
+tradingDays         = input.int  (10000   , minval = 10  , group = "others" , display = display.none)
+balanceLimit        = input.float(0.6     , minval = 0.5 , group = "others" , display = display.none)
+
+var int scriptStartTime =  na
+var int startTime       =  na
+var int endTime         =  na
+
+var string symbol_toChange = ''
+var string symbol_1 = ''
+var string symbol_2 = ''
+
+if barstate.isfirst
+    if not (Initial_seat_symbol_1 + Initial_seat_symbol_2 == allSeats)
+        runtime.error("Initial_seat_symbol_1 + Initial_seat_symbol_2 must be 2")
+    scriptStartTime :=  timenow
+    startTime       :=  scriptStartTime - startTradeNdaysAgo * 24 * 60 * 60 * 1000
+    endTime         :=  startTime + tradingDays * 24 * 60 * 60 * 1000
+    symbol_1        :=  Symbol_1
+    symbol_2        :=  Symbol_2_byMain == 'bySpecified' ? Symbol_2 : syminfo.tickerid
+    symbol_toChange :=  Symbol_toChange == 'symbol_1' ? symbol_1 : symbol_toChange
+    symbol_toChange :=  Symbol_toChange == 'symbol_2' ? symbol_2 : symbol_toChange
+
+
+int  operateTime    = barstate.isrealtime ? timenow : time_close
+bool inTradingTime  = operateTime > startTime and operateTime < endTime
+
+
+float price_symbol_1 = request.security(symbol_1, timeframe.main_period, close, ignore_invalid_symbol=true)
+float price_symbol_2 = request.security(symbol_2, timeframe.main_period, close, ignore_invalid_symbol=true)
+
+float price_symbol_toChange = na
+price_symbol_toChange := symbol_toChange == symbol_1 ? price_symbol_1 : price_symbol_toChange
+price_symbol_toChange := symbol_toChange == symbol_2 ? price_symbol_2 : price_symbol_toChange
+
+float priceToChange_symbol_1 = symbol_toChange == symbol_1 ? 1 : price_symbol_1 / price_symbol_toChange
+float priceToChange_symbol_2 = symbol_toChange == symbol_2 ? 1 : price_symbol_2 / price_symbol_toChange
+
+varip int seat_symbol_1 = Initial_seat_symbol_1
+varip int seat_symbol_2 = Initial_seat_symbol_2
+
+varip float position_symbol_1 = Initial_position_symbol_1
+varip float position_symbol_2 = Initial_position_symbol_2
+
+varip float priceBuy_symbol_1 = Initial_priceBuy_symbol_1
+varip float priceBuy_symbol_2 = Initial_priceBuy_symbol_2
+
+varip float priceToChangeBuy_symbol_1 = Initial_priceToChangeBuy_symbol_1
+varip float priceToChangeBuy_symbol_2 = Initial_priceToChangeBuy_symbol_2
+
+float value_symbol_1 = position_symbol_1 * price_symbol_1
+float value_symbol_2 = position_symbol_2 * price_symbol_2
+float allValue = value_symbol_1 + value_symbol_2
+float allToChange = allValue / price_symbol_toChange
+float proportion_symbol_1 = value_symbol_1 / allValue
+float proportion_symbol_2 = value_symbol_2 / allValue
+
+varip float virtual_position_symbol_1 = na
+varip float virtual_position_symbol_2 = na
+float virtual_value_symbol_1 = virtual_position_symbol_1 * price_symbol_1
+float virtual_value_symbol_2 = virtual_position_symbol_2 * price_symbol_2
+float virtual_proportion_symbol_1 = virtual_value_symbol_1 / allValue
+float virtual_proportion_symbol_2 = virtual_value_symbol_2 / allValue
+
+if inTradingTime and seat_symbol_1 == 0 and na(virtual_position_symbol_1)
+    virtual_position_symbol_1   :=  eachTargetProportion * allValue / price_symbol_1
+    virtual_value_symbol_1      :=  eachTargetProportion * allValue
+    virtual_proportion_symbol_1 :=  eachTargetProportion
+if inTradingTime and seat_symbol_2 == 0 and na(virtual_position_symbol_2)
+    virtual_position_symbol_2   :=  eachTargetProportion * allValue / price_symbol_2
+    virtual_value_symbol_2      :=  eachTargetProportion * allValue
+    virtual_proportion_symbol_2 :=  eachTargetProportion
+if virtual_proportion_symbol_1 > eachTargetProportion
+    virtual_position_symbol_1   :=  eachTargetProportion * allValue / price_symbol_1
+    virtual_value_symbol_1      :=  eachTargetProportion * allValue
+    virtual_proportion_symbol_1 :=  eachTargetProportion
+if virtual_proportion_symbol_2 > eachTargetProportion
+    virtual_position_symbol_2   :=  eachTargetProportion * allValue / price_symbol_2
+    virtual_value_symbol_2      :=  eachTargetProportion * allValue
+    virtual_proportion_symbol_2 :=  eachTargetProportion
+
+bool toBalance = false
+if seat_symbol_1 > 0
+    float this_seatProportion = proportion_symbol_1 / seat_symbol_1
+    bool  this_toBalance = false
+    this_toBalance := this_seatProportion > balanceLimit        ? true : this_toBalance
+    this_toBalance := this_seatProportion < (1-balanceLimit)    ? true : this_toBalance
+    toBalance := this_toBalance ? true : toBalance
+if seat_symbol_2 > 0
+    float this_seatProportion = proportion_symbol_2 / seat_symbol_2
+    bool  this_toBalance = false
+    this_toBalance := this_seatProportion > balanceLimit        ? true : this_toBalance
+    this_toBalance := this_seatProportion < (1-balanceLimit)    ? true : this_toBalance
+    toBalance := this_toBalance ? true : toBalance
+
+bool toAllocate_symbol_1    = seat_symbol_1 == 0 and virtual_proportion_symbol_1 < (1-balanceLimit)
+bool toAllocate_symbol_2    = seat_symbol_2 == 0 and virtual_proportion_symbol_2 < (1-balanceLimit)
+
+if isAuto and inTradingTime and toAllocate_symbol_1
+    virtual_position_symbol_1 := na
+if isAuto and inTradingTime and toAllocate_symbol_2
+    virtual_position_symbol_2 := na
+
+if isAuto and inTradingTime and (toBalance or toAllocate_symbol_1 or toAllocate_symbol_2)
+    float new_position_symbol_1 = eachTargetProportion * allValue / price_symbol_1
+    float new_position_symbol_2 = eachTargetProportion * allValue / price_symbol_2
+    float newAdd_position_symbol_1 = new_position_symbol_1 - position_symbol_1
+    float newAdd_position_symbol_2 = new_position_symbol_2 - position_symbol_2
+    seat_symbol_1       :=  1
+    seat_symbol_2       :=  1
+    priceBuy_symbol_1   :=  newAdd_position_symbol_1 < 0 ? priceBuy_symbol_1 : ( (position_symbol_1*priceBuy_symbol_1 + newAdd_position_symbol_1*price_symbol_1) / new_position_symbol_1 )
+    priceBuy_symbol_2   :=  newAdd_position_symbol_2 < 0 ? priceBuy_symbol_2 : ( (position_symbol_2*priceBuy_symbol_2 + newAdd_position_symbol_2*price_symbol_2) / new_position_symbol_2 )
+    priceToChangeBuy_symbol_1 :=  newAdd_position_symbol_1 < 0 ? priceToChangeBuy_symbol_1 : ( (position_symbol_1*priceToChangeBuy_symbol_1 + newAdd_position_symbol_1*priceToChange_symbol_1) / new_position_symbol_1 )
+    priceToChangeBuy_symbol_2 :=  newAdd_position_symbol_2 < 0 ? priceToChangeBuy_symbol_2 : ( (position_symbol_2*priceToChangeBuy_symbol_2 + newAdd_position_symbol_2*priceToChange_symbol_2) / new_position_symbol_2 )
+    priceToChangeBuy_symbol_1 :=  symbol_toChange == symbol_1 ? 1 : priceToChangeBuy_symbol_1
+    priceToChangeBuy_symbol_2 :=  symbol_toChange == symbol_2 ? 1 : priceToChangeBuy_symbol_2
+    position_symbol_1   :=  new_position_symbol_1
+    position_symbol_2   :=  new_position_symbol_2
+    value_symbol_1      :=  eachTargetProportion * allValue
+    value_symbol_2      :=  value_symbol_1
+    proportion_symbol_1 :=  eachTargetProportion
+    proportion_symbol_2 :=  eachTargetProportion
+
+
+// total value multiple
+var float inFund = na
+if inTradingTime and na(inFund)
+    inFund := position_symbol_1 * price_symbol_1 + position_symbol_2 * price_symbol_2
+var float inToChange = na
+if inTradingTime and na(inToChange)
+    inToChange := position_symbol_1 * priceToChange_symbol_1 + position_symbol_2 * priceToChange_symbol_2
+
+float tvm_value = allValue / inFund
+color color_tvmValue = color.blue
+if tvm_value > 1.01
+    color_tvmValue := color.green
+if tvm_value < 0.99
+    color_tvmValue := color.red
+
+float tvm_toChange = allToChange / inToChange
+color color_tvmToChange = color.blue
+if tvm_toChange > 1.01
+    color_tvmToChange := color.green
+if tvm_toChange < 0.99
+    color_tvmToChange := color.red
+
+color color_green   = color.green
+color color_red     = color.red
+
+plot(proportion_symbol_1, "proportion_symbol_1")
+plot(proportion_symbol_2, "proportion_symbol_2")
+
+plot(virtual_proportion_symbol_1, "virtual_proportion_symbol_1")
+plot(virtual_proportion_symbol_2, "virtual_proportion_symbol_2")
+
+plot(tvm_value, "tvm_value", color_tvmValue, display = display.none)
+plot(tvm_toChange, "tvm_toChange", color_tvmToChange, display = display.none)
