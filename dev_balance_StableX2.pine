@@ -5,32 +5,52 @@ indicator("stableX2")
 const int allSeats = 2
 simple float eachTargetProportion = 1 / allSeats
 
+string  Symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
+string  Symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
 
+int   Initial_seat_symbol_1 = input.int(2 , "seat" , minval = 0 , maxval=2 , group = "symbol_1 initial" , display = display.none)
+int   Initial_seat_symbol_2 = input.int(0 , "seat" , minval = 0 , maxval=2 , group = "symbol_2 initial" , display = display.none)
 
-simple string  Symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
-simple string  Symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
+float Initial_position_symbol_1 = input.float(1 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+float Initial_position_symbol_2 = input.float(0 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 
-simple int   Initial_seat_symbol_1 = input.int(2 , "seat" , minval = 0 , maxval=2 , group = "symbol_1 initial" , display = display.none)
-simple int   Initial_seat_symbol_2 = input.int(0 , "seat" , minval = 0 , maxval=2 , group = "symbol_2 initial" , display = display.none)
+float Initial_priceBuy_symbol_1 = input.float(100000 , "priceBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+float Initial_priceBuy_symbol_2 = input.float(0      , "priceBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 
-simple float Initial_position_symbol_1 = input.float(1 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
-simple float Initial_position_symbol_2 = input.float(0 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+float Initial_priceToChangeBuy_symbol_1 = input.float(1 , "priceToChangeBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+float Initial_priceToChangeBuy_symbol_2 = input.float(0 , "priceToChangeBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 
-simple float Initial_priceBuy_symbol_1 = input.float(100000 , "priceBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
-simple float Initial_priceBuy_symbol_2 = input.float(0      , "priceBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+string Symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2"], group = "others", display = display.none)
+string Symbol_2_byMain = input.string('bySpecified' , options = ['YES', 'bySpecified'], group = 'others' ,display = display.none)
 
-simple float Initial_priceToChangeBuy_symbol_1 = input.float(1 , "priceToChangeBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
-simple float Initial_priceToChangeBuy_symbol_2 = input.float(0 , "priceToChangeBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+string IsAuto = input.string("YES", options = ["YES", "NO"], group = "others", display = display.none)
+bool isAuto = IsAuto == "YES"
 
-simple string Symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2"], group = "others", display = display.none)
-simple string Symbol_2_byMain = input.string('bySpecified' , options = ['YES', 'bySpecified'], group = 'others' ,display = display.none)
+int startTradeNdaysAgo  = input.int  (100     , minval = 10  , group = "others" , display = display.none)
+int tradingDays         = input.int  (10000   , minval = 10  , group = "others" , display = display.none)
 
-simple string IsAuto = input.string("YES", options = ["YES", "NO"], group = "others", display = display.none)
-simple bool isAuto = IsAuto == "YES"
+bool  CalculateLimitByEachChange = input.bool(false, group = 'others', display = display.none)
+float calculateLimitByEachChange = 0.01 * input.float(10, 'calculateLimitByEachChange(%)', minval = 5 , group = "others" , display = display.none, active = CalculateLimitByEachChange)
+float balanceLimit = 0.01 * input.float(52, 'balanceLimit(%)', minval = 51 , group = "others" , display = display.none, active = not CalculateLimitByEachChange)
 
-startTradeNdaysAgo  = input.int  (100     , minval = 10  , group = "others" , display = display.none)
-tradingDays         = input.int  (10000   , minval = 10  , group = "others" , display = display.none)
-balanceLimit        = input.float(0.6     , minval = 0.5 , group = "others" , display = display.none)
+Get_UpDnLimit(simple bool toCalculate, simple float calPct, simple float defaultLimit, simple int allSeats) =>
+    float EachTargetProportion = 1 / allSeats
+    float upLimit = na
+    float dnLimit = na
+    if (not toCalculate) and defaultLimit < EachTargetProportion
+        runtime.error('if not toCaulate upLimit and dnLimit, defaultLimit must be bigger than EachTargetProportion')
+    if not toCalculate
+        float _delta = defaultLimit - EachTargetProportion
+        upLimit := defaultLimit
+        dnLimit := EachTargetProportion - _delta
+    if toCalculate
+        upLimit := (1 + calPct) / (allSeats + calPct)
+        dnLimit := (1 - calPct) / (allSeats - calPct)
+    [upLimit, dnLimit]
+
+[upLimit, dnLimit] = Get_UpDnLimit(CalculateLimitByEachChange, calculateLimitByEachChange, balanceLimit, allSeats)
+plot(upLimit * 100, 'upLimit', color = color.green , display = display.none)
+plot(dnLimit * 100, 'dnLimit', color = color.red   , display = display.none)
 
 var int scriptStartTime =  na
 var int startTime       =  na
@@ -113,18 +133,18 @@ bool toBalance = false
 if seat_symbol_1 > 0
     float this_seatProportion = proportion_symbol_1 / seat_symbol_1
     bool  this_toBalance = false
-    this_toBalance := this_seatProportion > balanceLimit        ? true : this_toBalance
-    this_toBalance := this_seatProportion < (1-balanceLimit)    ? true : this_toBalance
+    this_toBalance := this_seatProportion > upLimit ? true : this_toBalance
+    this_toBalance := this_seatProportion < dnLimit ? true : this_toBalance
     toBalance := this_toBalance ? true : toBalance
 if seat_symbol_2 > 0
     float this_seatProportion = proportion_symbol_2 / seat_symbol_2
     bool  this_toBalance = false
-    this_toBalance := this_seatProportion > balanceLimit        ? true : this_toBalance
-    this_toBalance := this_seatProportion < (1-balanceLimit)    ? true : this_toBalance
+    this_toBalance := this_seatProportion > upLimit ? true : this_toBalance
+    this_toBalance := this_seatProportion < dnLimit ? true : this_toBalance
     toBalance := this_toBalance ? true : toBalance
 
-bool toAllocate_symbol_1    = seat_symbol_1 == 0 and virtual_proportion_symbol_1 < (1-balanceLimit)
-bool toAllocate_symbol_2    = seat_symbol_2 == 0 and virtual_proportion_symbol_2 < (1-balanceLimit)
+bool toAllocate_symbol_1    = seat_symbol_1 == 0 and virtual_proportion_symbol_1 < dnLimit
+bool toAllocate_symbol_2    = seat_symbol_2 == 0 and virtual_proportion_symbol_2 < dnLimit
 
 if isAuto and inTradingTime and toAllocate_symbol_1
     virtual_position_symbol_1 := na
@@ -177,11 +197,11 @@ if tvm_toChange < 0.99
 color color_green   = color.green
 color color_red     = color.red
 
-plot(proportion_symbol_1, "proportion_symbol_1")
-plot(proportion_symbol_2, "proportion_symbol_2")
+plot(proportion_symbol_1 * 100 , "proportion_symbol_1"  , format = format.percent, display = display.none)
+plot(proportion_symbol_2 * 100 , "proportion_symbol_2"  , format = format.percent, display = display.none)
 
-plot(virtual_proportion_symbol_1, "virtual_proportion_symbol_1")
-plot(virtual_proportion_symbol_2, "virtual_proportion_symbol_2")
+plot(virtual_proportion_symbol_1 * 100 , "virtual_proportion_symbol_1" , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
+plot(virtual_proportion_symbol_2 * 100 , "virtual_proportion_symbol_2" , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
 
 plot(tvm_value, "tvm_value", color_tvmValue, display = display.none)
 plot(tvm_toChange, "tvm_toChange", color_tvmToChange, display = display.none)
