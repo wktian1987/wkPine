@@ -24,8 +24,6 @@ simple string symbol_toChange = input.string("symbol_1",  options = ["symbol_1",
 
 startTradeNdaysAgo  = input.int  (100     , minval = 10     , display = display.none)
 tradingDays         = input.int  (10000   , minval = 10     , display = display.none)
-inFund              = input.float(1000000 , minval = 100000 , display = display.none)
-leverage            = input.int  (5       , minval = 1      , display = display.none)
 balanceLimit        = input.float(0.6     , minval = 0.51   , display = display.none)
 
 var int scriptStartTime =  na
@@ -33,15 +31,16 @@ var int startTime       =  na
 var int endTime         =  na
 
 if barstate.isfirst
+    if not (Initial_seat_symbol_1 + Initial_seat_symbol_2 == 2)
+        runtime.error("Initial_seat_symbol_1 + Initial_seat_symbol_2 must be 2")
     scriptStartTime :=  timenow
     startTime       :=  scriptStartTime - startTradeNdaysAgo * 24 * 60 * 60 * 1000
     endTime         :=  startTime + tradingDays * 24 * 60 * 60 * 1000
-    if not (Initial_seat_symbol_1 + Initial_seat_symbol_2 == 2)
-        runtime.error("Initial_seat_symbol_1 + Initial_seat_symbol_2 must be 2")
 
 
 int  operateTime    = barstate.isrealtime ? timenow : time_close
 bool inTradingTime  = operateTime > startTime and operateTime < endTime
+
 
 float price_symbol_1 = request.security(symbol_1, timeframe.main_period, close, ignore_invalid_symbol=true)
 float price_symbol_2 = request.security(symbol_2, timeframe.main_period, close, ignore_invalid_symbol=true)
@@ -58,9 +57,17 @@ varip int seat_symbol_2 = Initial_seat_symbol_2
 
 varip float position_symbol_1 = Initial_position_symbol_1
 varip float position_symbol_2 = Initial_position_symbol_2
+
+varip float priceBuy_symbol_1 = Initial_priceBuy_symbol_1
+varip float priceBuy_symbol_2 = Initial_priceBuy_symbol_2
+
+varip float priceToChangeBuy_symbol_1 = Initial_priceToChangeBuy_symbol_1
+varip float priceToChangeBuy_symbol_2 = Initial_priceToChangeBuy_symbol_2
+
 float value_symbol_1 = position_symbol_1 * price_symbol_1
 float value_symbol_2 = position_symbol_2 * price_symbol_2
 float allValue = value_symbol_1 + value_symbol_2
+float allToChange = allValue / price_symbol_toChange
 float proportion_symbol_1 = value_symbol_1 / allValue
 float proportion_symbol_2 = value_symbol_2 / allValue
 
@@ -71,155 +78,85 @@ float virtual_value_symbol_2 = virtual_position_symbol_2 * price_symbol_2
 float virtual_proportion_symbol_1 = virtual_value_symbol_1 / allValue
 float virtual_proportion_symbol_2 = virtual_value_symbol_2 / allValue
 
-if seat_symbol_1 == 0 and na(virtual_position_symbol_1) and inTradingTime
-    virtual_position_symbol_1 := na
-
-
-
-
-
-
+bool toReCalculateVirtual = false
+if inTradingTime and seat_symbol_1 == 0 and na(virtual_position_symbol_1)
+    toReCalculateVirtual := true
+    virtual_position_symbol_1 := 0.5 * allValue / price_symbol_1
+if inTradingTime and seat_symbol_2 == 0 and na(virtual_position_symbol_2)
+    toReCalculateVirtual := true
+    virtual_position_symbol_2 := 0.5 * allValue / price_symbol_2
+if virtual_proportion_symbol_1 > balanceLimit
+    toReCalculateVirtual := true
+    virtual_position_symbol_1 := 0.5 * allValue / price_symbol_1
+if virtual_proportion_symbol_2 > balanceLimit
+    toReCalculateVirtual := true
+    virtual_position_symbol_2 := 0.5 * allValue / price_symbol_2
+if toReCalculateVirtual
+    virtual_value_symbol_1 := 0.5 * allValue
+    virtual_value_symbol_2 := 0.5 * allValue
+    virtual_proportion_symbol_1 := 0.5
+    virtual_proportion_symbol_2 := 0.5
 
 bool toBalance              = proportion_symbol_1 > balanceLimit or proportion_symbol_2 > balanceLimit
 bool toAllocate_symbol_1    = seat_symbol_1 == 0 and virtual_proportion_symbol_1 < (1-balanceLimit)
 bool toAllocate_symbol_2    = seat_symbol_2 == 0 and virtual_proportion_symbol_2 < (1-balanceLimit)
 
-if toAllocate_symbol_1
+if isAuto and inTradingTime and toAllocate_symbol_1
     virtual_position_symbol_1 := na
-if toAllocate_symbol_2
+if isAuto and inTradingTime and toAllocate_symbol_2
     virtual_position_symbol_2 := na
 
-if toBalance or toAllocate_symbol_1 or toAllocate_symbol_2
+if isAuto and inTradingTime and (toBalance or toAllocate_symbol_1 or toAllocate_symbol_2)
+    float new_position_symbol_1 = 0.5 * allValue / price_symbol_1
+    float new_position_symbol_2 = 0.5 * allValue / price_symbol_2
+    float newAdd_position_symbol_1 = new_position_symbol_1 - position_symbol_1
+    float newAdd_position_symbol_2 = new_position_symbol_2 - position_symbol_2
     seat_symbol_1       :=  1
     seat_symbol_2       :=  1
-    position_symbol_1   :=  0.5 * allValue / price_symbol_1
-    position_symbol_2   :=  0.5 * allValue / price_symbol_2
+    priceBuy_symbol_1   :=  newAdd_position_symbol_1 < 0 ? priceBuy_symbol_1 : ( (position_symbol_1*priceBuy_symbol_1 + newAdd_position_symbol_1*price_symbol_1) / new_position_symbol_1 )
+    priceBuy_symbol_2   :=  newAdd_position_symbol_2 < 0 ? priceBuy_symbol_2 : ( (position_symbol_2*priceBuy_symbol_2 + newAdd_position_symbol_2*price_symbol_2) / new_position_symbol_2 )
+    priceToChangeBuy_symbol_1 :=  newAdd_position_symbol_1 < 0 ? priceToChangeBuy_symbol_1 : ( (position_symbol_1*priceToChangeBuy_symbol_1 + newAdd_position_symbol_1*priceToChange_symbol_1) / new_position_symbol_1 )
+    priceToChangeBuy_symbol_2 :=  newAdd_position_symbol_2 < 0 ? priceToChangeBuy_symbol_2 : ( (position_symbol_2*priceToChangeBuy_symbol_2 + newAdd_position_symbol_2*priceToChange_symbol_2) / new_position_symbol_2 )
+    priceToChangeBuy_symbol_1 :=  symbol_toChange == symbol_1 ? 1 : priceToChangeBuy_symbol_1
+    priceToChangeBuy_symbol_2 :=  symbol_toChange == symbol_2 ? 1 : priceToChangeBuy_symbol_2
+    position_symbol_1   :=  new_position_symbol_1
+    position_symbol_2   :=  new_position_symbol_2
     value_symbol_1      :=  0.5 * allValue
     value_symbol_2      :=  value_symbol_1
     proportion_symbol_1 :=  0.5
     proportion_symbol_2 :=  0.5
 
 
-varip float lInFund         =  na
-varip float sInFund         =  na
-varip float lPosition       =  na
-varip float sPosition       =  na
-varip float avgLPrice       =  na
-varip float avgSPrice       =  na
-varip float lastTradePrice  =  na
-
-// 第一笔交易
-var bool  alreadyTraded   =  false
-var bool  alreadyEnded    =  false
-
-if (not alreadyTraded) and (not alreadyEnded) and inTradingTime
-    alreadyTraded   := true
-    lastTradePrice  := close
-    avgLPrice       := lastTradePrice
-    avgSPrice       := lastTradePrice
-    lInFund         := 0.5 * inFund
-    sInFund         := lInFund
-    lPosition       := leverage * lInFund / lastTradePrice
-    sPosition       := lPosition
-
-if alreadyTraded and (not alreadyEnded) and (not inTradingTime)
-    alreadyEnded    := true
-    lastTradePrice  := close
-    avgLPrice       := na
-    avgSPrice       := na
-    lInFund         := na
-    sInFund         := na
-    lPosition       := na
-    sPosition       := na
-
-float lValue = na(lPosition) ? na : lInFund +      lPosition * (close - avgLPrice)
-float sValue = na(sPosition) ? na : sInFund + -1 * sPosition * (close - avgSPrice)
-
-varip float allValue = na
-
-if (not alreadyTraded) and (not inTradingTime)
-    allValue  := inFund
-if alreadyTraded and (not alreadyEnded) and inTradingTime
-    allValue  := lValue + sValue
-// if alreadyTraded and alreadyEnded
-    // allValue  := allValue
-
-float lRatio = lValue / allValue
-float sRatio = 1 - lRatio
-
-varip int touchLTimes = 0
-varip int touchSTimes = 0
-
-varip color color_l = color.blue
-varip color color_s = color.blue 
-
-
-if (lRatio > balanceLimit) and inTradingTime and alreadyTraded and (not alreadyEnded)
-    touchLTimes += 1
-    color_l     := color.green
-    color_s     := color.blue
-    float sellRatio     =  (lRatio - 0.5) / lRatio
-    float remainRatio   =  1 - sellRatio
-    float sellValue     =  lValue * sellRatio
-    lInFund     :=  remainRatio * lInFund
-    lPosition   :=  remainRatio * lPosition
-    lValue      :=  remainRatio * lValue
-    lastTradePrice  :=  close
-    float addSPosition = leverage * sellValue / lastTradePrice
-    float newSposition = sPosition + addSPosition
-    avgSPrice   :=  (sPosition * avgSPrice + addSPosition * lastTradePrice) / newSposition
-    sInFund     :=  sInFund + sellValue
-    sPosition   :=  newSposition
-    sValue      :=  sInFund + -1 * sPosition * (close - avgSPrice)
-
-if (sRatio > balanceLimit) and inTradingTime and alreadyTraded and (not alreadyEnded)
-    touchSTimes += 1
-    color_l     := color.blue
-    color_s     := color.red
-    float sellRatio     =  (sRatio - 0.5) / sRatio
-    float remainRatio   =  1 - sellRatio
-    float sellValue     =  sValue * sellRatio
-    sInFund     :=  remainRatio * sInFund
-    sPosition   :=  remainRatio * sPosition
-    sValue      :=  remainRatio * sValue
-    lastTradePrice  :=  close
-    float addLPosition = leverage * sellValue / lastTradePrice
-    float newLPosition = lPosition + addLPosition
-    avgLPrice   :=  (lPosition * avgLPrice + addLPosition * lastTradePrice) / newLPosition
-    lInFund     :=  lInFund + sellValue
-    lPosition   :=  newLPosition
-    lValue      :=  lInFund + lPosition * (close - avgLPrice)
-
-
-
 // total value multiple
-float TVM = allValue / inFund
-color color_vP = color.blue
-if TVM > 1.01
-    color_vP := color.green
-if TVM < 0.99
-    color_vP := color.red
+var float inFund = na
+if inTradingTime and na(inFund)
+    inFund := position_symbol_1 * price_symbol_1 + position_symbol_2 * price_symbol_2
+var float inToChange = na
+if inTradingTime and na(inToChange)
+    inToChange := position_symbol_1 * priceToChange_symbol_1 + position_symbol_2 * priceToChange_symbol_2
 
-color color_lValue = color.green
-color color_sValue = color.red
+float tvm_value = allValue / inFund
+color color_tvmValue = color.blue
+if tvm_value > 1.01
+    color_tvmValue := color.green
+if tvm_value < 0.99
+    color_tvmValue := color.red
 
-float lPositionRatio = lPosition / (lPosition + sPosition)
-float sPositionRatio = sPosition / (lPosition + sPosition)
-
-color color_allValue = allValue > inFund ? color.green : color.red
+float tvm_toChange = allToChange / inToChange
+color color_tvmToChange = color.blue
+if tvm_toChange > 1.01
+    color_tvmToChange := color.green
+if tvm_toChange < 0.99
+    color_tvmToChange := color.red
 
 color color_green   = color.green
 color color_red     = color.red
 
-plot(touchLTimes    , "touchLTimes"     , color_green       , display = display.none)
-plot(touchSTimes    , "touchSTimes"     , color_red         , display = display.none)
-plot(lPosition      , "lPosition"       , color_green       , display = display.none)
-plot(sPosition      , "sPosition"       , color_red         , display = display.none)
-plot(lPositionRatio , "lPositionRatio"  , color_green       , display = display.none)
-plot(sPositionRatio , "sPositionRatio"  , color_red         , display = display.none)
-plot(allValue       , "allValue"        , color_allValue    , display = display.none)
-plot(lValue         , "lValue"          , color_lValue      , display = display.none)
-plot(sValue         , "sValue"          , color_sValue      , display = display.none)
-plot(lRatio         , "lRatio"          , color_l           , display = display.none)
-plot(sRatio         , "sRatio"          , color_s           , display = display.none)
-plot(TVM            , "TVM"             , color_vP          , display = display.none)
+plot(proportion_symbol_1, "proportion_symbol_1")
+plot(proportion_symbol_2, "proportion_symbol_2")
+
+plot(virtual_proportion_symbol_1, "virtual_proportion_symbol_1")
+plot(virtual_proportion_symbol_2, "virtual_proportion_symbol_2")
+
+plot(tvm_value, "tvm_value", color_tvmValue, display = display.none)
+plot(tvm_toChange, "tvm_toChange", color_tvmToChange, display = display.none)
