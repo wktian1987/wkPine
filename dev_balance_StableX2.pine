@@ -8,27 +8,19 @@ simple bool isAuto = IsAuto == "YES"
 simple string  symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
 simple string  symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
 
-simple int   seatInitial_symbol_1 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_1 initial" , display = display.none)
-simple int   seatInitial_symbol_2 = input.int(1 , "seat" , minval = 0 , maxval=4 , group = "symbol_2 initial" , display = display.none)
+simple int   Initial_seat_symbol_1 = input.int(2 , "seat" , minval = 0 , maxval=2 , group = "symbol_1 initial" , display = display.none)
+simple int   Initial_seat_symbol_2 = input.int(0 , "seat" , minval = 0 , maxval=2 , group = "symbol_2 initial" , display = display.none)
 
-simple float positionInitial_symbol_1 = input.float(0.250 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
-simple float positionInitial_symbol_2 = input.float(27307 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+simple float Initial_position_symbol_1 = input.float(1 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float Initial_position_symbol_2 = input.float(0 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 
-simple float priceBuy1_symbol_1 = input.float(109231 , "priceBuy1" , minval = 0 , group = "symbol_1 initial" , display = display.none)
-simple float priceBuy1_symbol_2 = input.float(1      , "priceBuy1" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+simple float Initial_priceBuy_symbol_1 = input.float(100000 , "priceBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float Initial_priceBuy_symbol_2 = input.float(0      , "priceBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 
-simple float priceToChangeBuy1_symbol_1 = input.float(1              , "priceToChangeBuy1" , minval = 0 , group = "symbol_1 initial" , display = display.none)
-simple float priceToChangeBuy1_symbol_2 = input.float(0.000009157    , "priceToChangeBuy1" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+simple float Initial_priceToChangeBuy_symbol_1 = input.float(1 , "priceToChangeBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+simple float Initial_priceToChangeBuy_symbol_2 = input.float(0 , "priceToChangeBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 
-
-
-
-
-
-
-
-
-
+simple string symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2"], display = display.none)
 
 startTradeNdaysAgo  = input.int  (100     , minval = 10     , display = display.none)
 tradingDays         = input.int  (10000   , minval = 10     , display = display.none)
@@ -44,9 +36,69 @@ if barstate.isfirst
     scriptStartTime :=  timenow
     startTime       :=  scriptStartTime - startTradeNdaysAgo * 24 * 60 * 60 * 1000
     endTime         :=  startTime + tradingDays * 24 * 60 * 60 * 1000
+    if not (Initial_seat_symbol_1 + Initial_seat_symbol_2 == 2)
+        runtime.error("Initial_seat_symbol_1 + Initial_seat_symbol_2 must be 2")
+
 
 int  operateTime    = barstate.isrealtime ? timenow : time_close
 bool inTradingTime  = operateTime > startTime and operateTime < endTime
+
+float price_symbol_1 = request.security(symbol_1, timeframe.main_period, close, ignore_invalid_symbol=true)
+float price_symbol_2 = request.security(symbol_2, timeframe.main_period, close, ignore_invalid_symbol=true)
+
+float price_symbol_toChange = na
+price_symbol_toChange := symbol_toChange == symbol_1 ? price_symbol_1 : price_symbol_toChange
+price_symbol_toChange := symbol_toChange == symbol_2 ? price_symbol_2 : price_symbol_toChange
+
+float priceToChange_symbol_1 = symbol_toChange == symbol_1 ? 1 : price_symbol_1 / price_symbol_toChange
+float priceToChange_symbol_2 = symbol_toChange == symbol_2 ? 1 : price_symbol_2 / price_symbol_toChange
+
+varip int seat_symbol_1 = Initial_seat_symbol_1
+varip int seat_symbol_2 = Initial_seat_symbol_2
+
+varip float position_symbol_1 = Initial_position_symbol_1
+varip float position_symbol_2 = Initial_position_symbol_2
+float value_symbol_1 = position_symbol_1 * price_symbol_1
+float value_symbol_2 = position_symbol_2 * price_symbol_2
+float allValue = value_symbol_1 + value_symbol_2
+float proportion_symbol_1 = value_symbol_1 / allValue
+float proportion_symbol_2 = value_symbol_2 / allValue
+
+varip float virtual_position_symbol_1 = na
+varip float virtual_position_symbol_2 = na
+float virtual_value_symbol_1 = virtual_position_symbol_1 * price_symbol_1
+float virtual_value_symbol_2 = virtual_position_symbol_2 * price_symbol_2
+float virtual_proportion_symbol_1 = virtual_value_symbol_1 / allValue
+float virtual_proportion_symbol_2 = virtual_value_symbol_2 / allValue
+
+if seat_symbol_1 == 0 and na(virtual_position_symbol_1) and inTradingTime
+    virtual_position_symbol_1 := na
+
+
+
+
+
+
+
+bool toBalance              = proportion_symbol_1 > balanceLimit or proportion_symbol_2 > balanceLimit
+bool toAllocate_symbol_1    = seat_symbol_1 == 0 and virtual_proportion_symbol_1 < (1-balanceLimit)
+bool toAllocate_symbol_2    = seat_symbol_2 == 0 and virtual_proportion_symbol_2 < (1-balanceLimit)
+
+if toAllocate_symbol_1
+    virtual_position_symbol_1 := na
+if toAllocate_symbol_2
+    virtual_position_symbol_2 := na
+
+if toBalance or toAllocate_symbol_1 or toAllocate_symbol_2
+    seat_symbol_1       :=  1
+    seat_symbol_2       :=  1
+    position_symbol_1   :=  0.5 * allValue / price_symbol_1
+    position_symbol_2   :=  0.5 * allValue / price_symbol_2
+    value_symbol_1      :=  0.5 * allValue
+    value_symbol_2      :=  value_symbol_1
+    proportion_symbol_1 :=  0.5
+    proportion_symbol_2 :=  0.5
+
 
 varip float lInFund         =  na
 varip float sInFund         =  na
