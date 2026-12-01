@@ -5,9 +5,6 @@ import Victortian1987/wk/164 as WK
 simple string IsAuto = input.string("YES", options = ["YES", "NO"] , display = display.none)
 simple bool isAuto = IsAuto == "YES"
 
-string EX = input.string("BUAQ")
-simple array<string> NickNames = str.split(EX, "")
-
 simple string  symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
 simple string  symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
 simple string  symbol_3  =  input.symbol("CRYPTO:XAUTUSD"  , "symbol" , group = "symbol_3 initial" , display = display.none)
@@ -178,8 +175,6 @@ varip float priceInitial_symbol_chg     =  na
 varip float fundInitial                 =  na
 varip float equalToInitial_symbol_chg   =  na
 if (not initiated) and (not getPrice)
-    if array.size(NickNames) != 4
-        runtime.error("EX input error")
     if (value_pct_max_limit < eachSymbolPctTarget) or (value_pct_min_limit > eachSymbolPctTarget)
         runtime.error("value_pct_max_limit or value_pct_min_limit input error")
     if ( not (time < startTime) )                                                                                       and
@@ -1032,22 +1027,22 @@ if canAlert and thereAlert
                          "valueChng_0_Times: "      + str.tostring(valueChng_0_Times)   + "\n\n"
 
     string sTable = "Name, Propotion, Position, Price, PriceToChange_Times" + "\n"
-    sTable  +=   array.get(NickNames, 0)                                                    + "," +
+    sTable  +=   symbol_1                                                                   + "," +
                  str.tostring(math.round(value_pct_symbol_1   * 1000 , 0) / 10 ) + "%"      + "," + 
                  WK.Fstring(position_symbol_1)                                              + "," +
                  WK.Fstring(price_symbol_1)                                                 + "," +
                  WK.Fstring(priceToChange_symbol_1/priceToChangeBuy_symbol_1)               + "\n"
-    sTable  +=   array.get(NickNames, 1)                                                    + "," +
+    sTable  +=   symbol_2                                                                   + "," +
                  str.tostring(math.round(value_pct_symbol_2   * 1000 , 0) / 10 ) + "%"      + "," + 
                  WK.Fstring(position_symbol_2)                                              + "," +
                  WK.Fstring(price_symbol_2)                                                 + "," +
                  WK.Fstring(priceToChange_symbol_2/priceToChangeBuy_symbol_2)               + "\n"
-    sTable  +=   array.get(NickNames, 2)                                                    + "," +
+    sTable  +=   symbol_3                                                                   + "," +
                  str.tostring(math.round(value_pct_symbol_3   * 1000 , 0) / 10 ) + "%"      + "," + 
                  WK.Fstring(position_symbol_3)                                              + "," +
                  WK.Fstring(price_symbol_3)                                                 + "," +
                  WK.Fstring(priceToChange_symbol_3/priceToChangeBuy_symbol_3)               + "\n"
-    sTable  +=   array.get(NickNames, 3)                                                    + "," +
+    sTable  +=   symbol_4                                                                   + "," +
                  str.tostring(math.round(value_pct_symbol_4   * 1000 , 0) / 10 ) + "%"      + "," + 
                  WK.Fstring(position_symbol_4)                                              + "," +
                  WK.Fstring(price_symbol_4)                                                 + "," +
