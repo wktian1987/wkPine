@@ -2,50 +2,56 @@
 
 indicator("stableX2")
 
-const int allSeats = 2
+const int allSeats = 3
 simple float eachTargetProportion = 1 / allSeats
 
 string  Symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
-string  Symbol_2  =  input.symbol("CRYPTO:USDTUSD"  , "symbol" , group = "symbol_2 initial" , display = display.none)
+string  Symbol_2  =  input.symbol("CRYPTO:XMRUSD"   , "symbol" , group = "symbol_2 initial" , display = display.none)
+string  Symbol_3  =  input.symbol("CRYPTO:ZECUSD"   , "symbol" , group = "symbol_3 initial" , display = display.none)
 
-int   Initial_seat_symbol_1 = input.int(2 , "seat" , minval = 0, group = "symbol_1 initial" , display = display.none)
+int   Initial_seat_symbol_1 = input.int(3 , "seat" , minval = 0, group = "symbol_1 initial" , display = display.none)
 int   Initial_seat_symbol_2 = input.int(0 , "seat" , minval = 0, group = "symbol_2 initial" , display = display.none)
+int   Initial_seat_symbol_3 = input.int(0 , "seat" , minval = 0, group = "symbol_3 initial" , display = display.none)
 
 float Initial_position_symbol_1 = input.float(1 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
 float Initial_position_symbol_2 = input.float(0 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+float Initial_position_symbol_3 = input.float(0 , "position" , minval = 0 , group = "symbol_3 initial" , display = display.none)
+
 
 float Initial_priceBuy_symbol_1 = input.float(100000 , "priceBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
 float Initial_priceBuy_symbol_2 = input.float(0      , "priceBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+float Initial_priceBuy_symbol_3 = input.float(0      , "priceBuy" , minval = 0 , group = "symbol_3 initial" , display = display.none)
 
 float Initial_priceToChangeBuy_symbol_1 = input.float(1 , "priceToChangeBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
 float Initial_priceToChangeBuy_symbol_2 = input.float(0 , "priceToChangeBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+float Initial_priceToChangeBuy_symbol_3 = input.float(0 , "priceToChangeBuy" , minval = 0 , group = "symbol_3 initial" , display = display.none)
 
-string Symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2"], group = "others", display = display.none)
-string Symbol_2_byMain = input.string('bySpecified' , options = ['YES', 'bySpecified'], group = 'others' ,display = display.none)
+string Symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2", "symbol_3"], group = "others", display = display.none)
+string Symbol_3_byMain = input.string('bySpecified' , options = ['YES', 'bySpecified'], group = 'others' ,display = display.none)
 
 string IsAuto = input.string("YES", options = ["YES", "NO"], group = "others", display = display.none)
 bool isAuto = IsAuto == "YES"
 
-int startTradeNdaysAgo  = input.int  (100     , minval = 10  , group = "others" , display = display.none)
+int startTradeNdaysAgo  = input.int  (1000    , minval = 10  , group = "others" , display = display.none)
 int tradingDays         = input.int  (10000   , minval = 10  , group = "others" , display = display.none)
 
 bool  CalculateLimitByEachChange = input.bool(false, group = 'others', display = display.none)
 float calculateLimitByEachChange = 0.01 * input.float(10, 'calculateLimitByEachChange(%)', minval = 5 , group = "others" , display = display.none, active = CalculateLimitByEachChange)
-float balanceLimitChg = 0.01 * input.float(2, 'balanceLimitChg(%)', minval = 0 , group = "others" , display = display.none, active = not CalculateLimitByEachChange)
+float defaultLimitChg = 0.01 * input.float(2, 'defaultLimitChg(%)', minval = 0 , group = "others" , display = display.none, active = not CalculateLimitByEachChange)
 
-Get_UpDnLimit(simple bool toCalculate, simple float calPct, simple float limitChg, simple int allSeats) =>
+Get_UpDnLimit(simple bool toCalculate, simple float calPct, simple float defaultLimitChg, simple int allSeats) =>
     float EachTargetProportion = 1 / allSeats
     float upLimit = na
     float dnLimit = na
     if not toCalculate
-        upLimit := EachTargetProportion + limitChg
-        dnLimit := EachTargetProportion - limitChg
+        upLimit := EachTargetProportion + defaultLimitChg
+        dnLimit := EachTargetProportion - defaultLimitChg
     if toCalculate
         upLimit := (1 + calPct) / (allSeats + calPct)
         dnLimit := (1 - calPct) / (allSeats - calPct)
     [upLimit, dnLimit]
 
-[upLimit, dnLimit] = Get_UpDnLimit(CalculateLimitByEachChange, calculateLimitByEachChange, balanceLimitChg, allSeats)
+[upLimit, dnLimit] = Get_UpDnLimit(CalculateLimitByEachChange, calculateLimitByEachChange, defaultLimitChg, allSeats)
 plot(upLimit * 100, 'upLimit', color = color.green , display = display.none)
 plot(dnLimit * 100, 'dnLimit', color = color.red   , display = display.none)
 
@@ -53,28 +59,31 @@ var int scriptStartTime =  na
 var int startTime       =  na
 var int endTime         =  na
 
-var string symbol_toChange = ''
-var string symbol_1 = ''
-var string symbol_2 = ''
+var string symbol_1             = ''
+var string symbol_2             = ''
+var string symbol_3             = ''
+var string symbol_toChange      = ''
 
 if barstate.isfirst
-    if not (Initial_seat_symbol_1 + Initial_seat_symbol_2 == allSeats)
-        runtime.error("Initial_seat_symbol_1 + Initial_seat_symbol_2 must be allseats")
+    if not (Initial_seat_symbol_1 + Initial_seat_symbol_2 + Initial_seat_symbol_3 == allSeats)
+        runtime.error("Initial_seat_symbol_1 + Initial_seat_symbol_2 + Initial_seat_symbol_3 must be allseats")
     scriptStartTime :=  timenow
     startTime       :=  scriptStartTime - startTradeNdaysAgo * 24 * 60 * 60 * 1000
     endTime         :=  startTime + tradingDays * 24 * 60 * 60 * 1000
     symbol_1        :=  Symbol_1
-    symbol_2        :=  Symbol_2_byMain == 'bySpecified' ? Symbol_2 : syminfo.tickerid
-    symbol_toChange :=  Symbol_toChange == 'symbol_1' ? symbol_1 : symbol_toChange
-    symbol_toChange :=  Symbol_toChange == 'symbol_2' ? symbol_2 : symbol_toChange
-
+    symbol_2        :=  Symbol_2
+    symbol_3        :=  Symbol_3_byMain == 'bySpecified' ? Symbol_3 : syminfo.tickerid
+    symbol_toChange :=  Symbol_toChange == 'symbol_1' and symbol_toChange == '' ? symbol_1 : symbol_toChange
+    symbol_toChange :=  Symbol_toChange == 'symbol_2' and symbol_toChange == '' ? symbol_2 : symbol_toChange
+    symbol_toChange :=  Symbol_toChange == 'symbol_3' and symbol_toChange == '' ? symbol_3 : symbol_toChange
 
 int  operateTime    = barstate.isrealtime ? timenow : time_close
 bool inTradingTime  = operateTime > startTime and operateTime < endTime
 
 
-float price_symbol_1 = request.security(symbol_1, timeframe.main_period, close, ignore_invalid_symbol=true)
-float price_symbol_2 = request.security(symbol_2, timeframe.main_period, close, ignore_invalid_symbol=true)
+float price_symbol_1 = symbol_1 == ticker.standard() ? close : request.security(symbol_1, timeframe.main_period, close, ignore_invalid_symbol=true)
+float price_symbol_2 = symbol_2 == ticker.standard() ? close : request.security(symbol_2, timeframe.main_period, close, ignore_invalid_symbol=true)
+float price_symbol_3 = symbol_3 == ticker.standard() ? close : request.security(symbol_3, timeframe.main_period, close, ignore_invalid_symbol=true)
 
 float price_symbol_toChange = na
 price_symbol_toChange := symbol_toChange == symbol_1 ? price_symbol_1 : price_symbol_toChange
@@ -85,6 +94,7 @@ float priceToChange_symbol_2 = symbol_toChange == symbol_2 ? 1 : price_symbol_2 
 
 varip int seat_symbol_1 = Initial_seat_symbol_1
 varip int seat_symbol_2 = Initial_seat_symbol_2
+varip int seat_symbol_3 = Initial_seat_symbol_3
 
 varip float position_symbol_1 = Initial_position_symbol_1
 varip float position_symbol_2 = Initial_position_symbol_2
@@ -173,7 +183,7 @@ if isAuto and inTradingTime and (toBalance or toAllocate_symbol_1 or toAllocate_
 var float inFund = na
 if inTradingTime and na(inFund)
     inFund := position_symbol_1 * price_symbol_1 + position_symbol_2 * price_symbol_2
-    if infund < 1000
+    if inFund < 1000
         runtime.error("inFund must be bigger than 1000")   
 var float inToChange = na
 if inTradingTime and na(inToChange)
