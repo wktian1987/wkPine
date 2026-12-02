@@ -1,6 +1,6 @@
 //@version=6
 
-indicator("stableX2")
+indicator("stableX3")
 
 simple int oneDayBars = math.floor(24 * 60 * 60 / timeframe.in_seconds())
 
