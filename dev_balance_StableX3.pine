@@ -232,12 +232,12 @@ float new_virtual_position_symbol_2 = virtual_position_symbol_2
 float new_virtual_position_symbol_3 = virtual_position_symbol_3
 
 
-bool toBackToChange_symbol_1 = (symobol_1 != Symbol_toChange) and (pricetoChange_symbol_1 > backToChangeMul * priceToChangeBuy_symbol_1)
-bool toBackToChange_symbol_2 = (symobol_2 != Symbol_toChange) and (pricetoChange_symbol_2 > backToChangeMul * priceToChangeBuy_symbol_2)
-bool toBackToChange_symbol_3 = (symobol_3 != Symbol_toChange) and (pricetoChange_symbol_3 > backToChangeMul * priceToChangeBuy_symbol_3)
+bool toBackToChange_symbol_1 = (symbol_1 != Symbol_toChange) and (priceToChange_symbol_1 > backToChangeMul * priceToChangeBuy_symbol_1)
+bool toBackToChange_symbol_2 = (symbol_2 != Symbol_toChange) and (priceToChange_symbol_2 > backToChangeMul * priceToChangeBuy_symbol_2)
+bool toBackToChange_symbol_3 = (symbol_3 != Symbol_toChange) and (priceToChange_symbol_3 > backToChangeMul * priceToChangeBuy_symbol_3)
 
 bool toBackToChange = false
-if intradingTime and toBackToChange_symbol_1
+if inTradingTime and toBackToChange_symbol_1
     new_virtual_position_symbol_1 := eachTargetProportion * allValue / ema1Day_price_symbol_1
     new_seat_symbol_1   :=  0
     new_seat_symbol_2   :=  symbol_toChange == symbol_2 ? new_seat_symbol_2 + seat_symbol_1 : new_seat_symbol_2
@@ -245,7 +245,7 @@ if intradingTime and toBackToChange_symbol_1
     toBackToChange      :=  true
     thereAlert          :=  true
     newAlertMessage     +=  'toBackToChange: \n' + 'symbol_1 相对symbol_toChange上穿换仓价格, 准备换仓' + '\n'
-if intradingTime and toBackToChange_symbol_2
+if inTradingTime and toBackToChange_symbol_2
     new_virtual_position_symbol_2   :=  eachTargetProportion * allValue / ema1Day_price_symbol_2
     new_seat_symbol_1   :=  symbol_toChange == symbol_1 ? new_seat_symbol_1 + seat_symbol_2 : new_seat_symbol_1
     new_seat_symbol_2   :=  0
@@ -253,7 +253,7 @@ if intradingTime and toBackToChange_symbol_2
     toBackToChange      :=  true
     thereAlert          :=  true
     newAlertMessage     +=  'toBackToChange: \n' + 'symbol_2 相对symbol_toChange上穿换仓价格, 准备换仓' + '\n'
-if intradingTime and toBackToChange_symbol_3
+if inTradingTime and toBackToChange_symbol_3
     new_virtual_position_symbol_3   :=  eachTargetProportion * allValue / ema1Day_price_symbol_3
     new_seat_symbol_1   :=  symbol_toChange == symbol_1 ? new_seat_symbol_1 + seat_symbol_3 : new_seat_symbol_1
     new_seat_symbol_2   :=  symbol_toChange == symbol_2 ? new_seat_symbol_2 + seat_symbol_3 : new_seat_symbol_2 
@@ -340,7 +340,7 @@ if toBackToChange or toAllocate or toBalance
     new_priceBuy_symbol_2           :=  new_seat_symbol_2 > 0 ? new_priceBuy_symbol_2 : ( (position_symbol_2*priceBuy_symbol_2 + add_position_symbol_2*price_symbol_2) / new_position_symbol_2 )
     new_priceBuy_symbol_3           :=  new_seat_symbol_3 > 0 ? new_priceBuy_symbol_3 : ( (position_symbol_3*priceBuy_symbol_3 + add_position_symbol_3*price_symbol_3) / new_position_symbol_3 )
     new_priceToChangeBuy_symbol_1   :=  new_seat_symbol_1 > 0 ? new_priceToChangeBuy_symbol_1 : ( (position_symbol_1*priceToChangeBuy_symbol_1 + add_position_symbol_1*priceToChange_symbol_1) / new_position_symbol_1 )
-    new_priceToChangeBuy_symbol_2   :=  new_seat_symbol_2 > 0 ? new_priceToChangeBuy_symbol_2 : ( (position_symbol_2*priceToChangeBuy_Symbol_2 + add_position_Symbol_2*priceToChange_Symbol_2) / new_position_symbol_2 )
+    new_priceToChangeBuy_symbol_2   :=  new_seat_symbol_2 > 0 ? new_priceToChangeBuy_symbol_2 : ( (position_symbol_2*priceToChangeBuy_symbol_2 + add_position_symbol_2*priceToChange_symbol_2) / new_position_symbol_2 )
     new_priceToChangeBuy_symbol_3   :=  new_seat_symbol_3 > 0 ? new_priceToChangeBuy_symbol_3 : ( (position_symbol_3*priceToChangeBuy_symbol_3 + add_position_symbol_3*priceToChange_symbol_3) / new_position_symbol_3 )
     new_priceToChangeBuy_symbol_1   :=  symbol_toChange == symbol_1 ? 1 : new_priceToChangeBuy_symbol_1
     new_priceToChangeBuy_symbol_2   :=  symbol_toChange == symbol_2 ? 1 : new_priceToChangeBuy_symbol_2
@@ -414,8 +414,8 @@ plot(tvm_value   , "tvm_value"   , color_tvmValue   , display = display.none)
 plot(tvm_toChange, "tvm_toChange", color_tvmToChange, display = display.none)
 
 varip int lastAlertTime = 0
-if barstate.isrealtime and ( thereAlert or (operatingTime - lastAlertTime > mustAlertTime) )
-    lastAlertTime := operatingTime
+if barstate.isrealtime and ( thereAlert or (operateTime - lastAlertTime > mustAlertTime) )
+    lastAlertTime := operateTime
     newAlertMessage +=        '当前持仓比例: '                                                      + '\n' + 
                               'proportion_symbol_1: ' + str.tostring(proportion_symbol_1 * 100, '0.00') + '%' + '\n' + 
                               'proportion_symbol_2: ' + str.tostring(proportion_symbol_2 * 100, '0.00') + '%' + '\n' + 
@@ -427,7 +427,7 @@ if barstate.isrealtime and ( thereAlert or (operatingTime - lastAlertTime > must
                               '当前持仓价值倍数: '                                                      + '\n' +
                               'tvm_value: ' + str.tostring(tvm_value, '0.00') + '%' + '\n' +
                               'tvm_toChange: ' + str.tostring(tvm_toChange, '0.00') + '%' + '\n' + '\n' +
-                              '当前时间: ' + str.format_time(operatingTime, timezone = "UTC+8") + '\n' +
+                              '当前时间: ' + str.format_time(operateTime, timezone = "UTC+8") + '\n' +
                               '当前交易时段: ' + tradeFromTimeString + ' ~ ' + tradeToTimeString + '\n' +
                               '当前配置时段: ' + toAllocateFromTimeString + ' ~ ' + '\n' +
                               '当前换仓标的: ' + symbol_toChange + '\n' +
