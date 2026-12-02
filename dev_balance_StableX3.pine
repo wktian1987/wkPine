@@ -2,6 +2,8 @@
 
 indicator("stableX2")
 
+simple int oneDayBars = math.floor(24 * 60 * 60 / timeframe.in_seconds())
+
 const int allSeats = 3
 simple float eachTargetProportion = 1 / allSeats
 
@@ -17,7 +19,6 @@ float Initial_position_symbol_1 = input.float(1 , "position" , minval = 0 , grou
 float Initial_position_symbol_2 = input.float(0 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 float Initial_position_symbol_3 = input.float(0 , "position" , minval = 0 , group = "symbol_3 initial" , display = display.none)
 
-
 float Initial_priceBuy_symbol_1 = input.float(100000 , "priceBuy" , minval = 0 , group = "symbol_1 initial" , display = display.none)
 float Initial_priceBuy_symbol_2 = input.float(0      , "priceBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 float Initial_priceBuy_symbol_3 = input.float(0      , "priceBuy" , minval = 0 , group = "symbol_3 initial" , display = display.none)
@@ -26,18 +27,50 @@ float Initial_priceToChangeBuy_symbol_1 = input.float(1 , "priceToChangeBuy" , m
 float Initial_priceToChangeBuy_symbol_2 = input.float(0 , "priceToChangeBuy" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 float Initial_priceToChangeBuy_symbol_3 = input.float(0 , "priceToChangeBuy" , minval = 0 , group = "symbol_3 initial" , display = display.none)
 
-string Symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2", "symbol_3"], group = "others", display = display.none)
 string Symbol_3_byMain = input.string('bySpecified' , options = ['YES', 'bySpecified'], group = 'others' ,display = display.none)
+string Symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2", "symbol_3"], group = "others", display = display.none)
+float  symbolToChangeMul = input.float(1.5, minval = 1.1 , group = 'others', display=display.none)
 
 string IsAuto = input.string("YES", options = ["YES", "NO"], group = "others", display = display.none)
 bool isAuto = IsAuto == "YES"
 
-int startTradeNdaysAgo  = input.int  (1000    , minval = 10  , group = "others" , display = display.none)
-int tradingDays         = input.int  (10000   , minval = 10  , group = "others" , display = display.none)
-
 bool  CalculateLimitByEachChange = input.bool(false, group = 'others', display = display.none)
 float calculateLimitByEachChange = 0.01 * input.float(10, 'calculateLimitByEachChange(%)', minval = 5 , group = "others" , display = display.none, active = CalculateLimitByEachChange)
 float defaultLimitChg = 0.01 * input.float(2, 'defaultLimitChg(%)', minval = 0 , group = "others" , display = display.none, active = not CalculateLimitByEachChange)
+
+simple int TradeFromYear    = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
+simple int TradeFromMonth   = input.int   (1    , "M" , minval = 1    , maxval = 12   , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
+simple int TradeFromDay     = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
+simple int TradeFromH       = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "tradeFromT"   , group = "traceFrom" , display = display.none    )
+simple int TradeFromM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "tradeFromT"   , group = "traceFrom" , display = display.none    )
+simple int TradeFromUTC     = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "tradeFromT"   , group = "traceFrom" , display = display.none    )
+simple int tradeFromTime        = timestamp("UTC+" + str.tostring(TradeFromUTC), TradeFromYear, TradeFromMonth, TradeFromDay, TradeFromH, TradeFromM, 0)
+var string tradeFromTimeString  = str.format_time(tradeFromTime, timezone = "UTC+8")
+
+simple int TradeToYear      = input.int   (2027 , "Y" , minval = 1970 , maxval = 2026 , inline = "traceFrom"    , group = "traceFrom" , display = display.none    )
+simple int TradeToMonth     = input.int   (1    , "M" , minval = 1    , maxval = 12   , inline = "traceFrom"    , group = "traceFrom" , display = display.none    )
+simple int TradeToDay       = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "traceFrom"    , group = "traceFrom" , display = display.none    )
+simple int TradeToH         = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
+simple int TradeToM         = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
+simple int TradeToUTC       = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
+simple int tradeToTime        = timestamp("UTC+" + str.tostring(TradeToUTC), TradeToYear, TradeToMonth, TradeToDay, TradeToH, TradeToM, 0)
+var string tradeToTimeString  = str.format_time(tradeToTime, timezone = "UTC+8")
+
+simple int ToAllocateFromYear    = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "toAllocateFrom"    , group = "toAllocate_trace" , display = display.none    )
+simple int ToAllocateFromMonth   = input.int   (1    , "M" , minval = 1    , maxval = 12   , inline = "toAllocateFrom"    , group = "toAllocate_trace" , display = display.none    )
+simple int ToAllocateFromDay     = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "toAllocateFrom"    , group = "toAllocate_trace" , display = display.none    )
+simple int ToAllocateFromH       = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "toAllocateFromT"   , group = "toAllocate_trace" , display = display.none    )
+simple int ToAllocateFromM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "toAllocateFromT"   , group = "toAllocate_trace" , display = display.none    )
+simple int ToAllocateFromUTC     = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "toAllocateFromT"   , group = "toAllocate_trace" , display = display.none    )
+simple int toAllocateFromTime           = timestamp("UTC+" + str.tostring(ToAllocateFromUTC), ToAllocateFromYear, ToAllocateFromMonth, ToAllocateFromDay, ToAllocateFromH, ToAllocateFromM, 0)
+var string toAllocateFromTimeString     = str.format_time(toAllocateFromTime, timezone = "UTC+8")
+
+EasyEMA(float val, int overBarN) =>
+    var easyEMA = val
+    float alpha = 2.0 / (overBarN + 1)
+    if true
+        easyEMA := val * alpha + easyEMA * (1-alpha)
+    easyEMA
 
 Get_UpDnLimit(simple bool toCalculate, simple float calPct, simple float defaultLimitChg, simple int allSeats) =>
     float EachTargetProportion = 1 / allSeats
@@ -55,10 +88,6 @@ Get_UpDnLimit(simple bool toCalculate, simple float calPct, simple float default
 plot(upLimit * 100, 'upLimit', color = color.green , display = display.none)
 plot(dnLimit * 100, 'dnLimit', color = color.red   , display = display.none)
 
-var int scriptStartTime =  na
-var int startTime       =  na
-var int endTime         =  na
-
 var string symbol_1             = ''
 var string symbol_2             = ''
 var string symbol_3             = ''
@@ -67,30 +96,35 @@ var string symbol_toChange      = ''
 if barstate.isfirst
     if not (Initial_seat_symbol_1 + Initial_seat_symbol_2 + Initial_seat_symbol_3 == allSeats)
         runtime.error("Initial_seat_symbol_1 + Initial_seat_symbol_2 + Initial_seat_symbol_3 must be allseats")
-    scriptStartTime :=  timenow
-    startTime       :=  scriptStartTime - startTradeNdaysAgo * 24 * 60 * 60 * 1000
-    endTime         :=  startTime + tradingDays * 24 * 60 * 60 * 1000
     symbol_1        :=  Symbol_1
     symbol_2        :=  Symbol_2
-    symbol_3        :=  Symbol_3_byMain == 'bySpecified' ? Symbol_3 : syminfo.tickerid
+    symbol_3        :=  Symbol_3_byMain == 'bySpecified' ? Symbol_3 : ticker.standard()
     symbol_toChange :=  Symbol_toChange == 'symbol_1' and symbol_toChange == '' ? symbol_1 : symbol_toChange
     symbol_toChange :=  Symbol_toChange == 'symbol_2' and symbol_toChange == '' ? symbol_2 : symbol_toChange
     symbol_toChange :=  Symbol_toChange == 'symbol_3' and symbol_toChange == '' ? symbol_3 : symbol_toChange
 
-int  operateTime    = barstate.isrealtime ? timenow : time_close
-bool inTradingTime  = operateTime > startTime and operateTime < endTime
+int  operateTime        = barstate.isrealtime ? timenow : time_close
+bool inTradingTime      = operateTime > tradeFromTime      and operateTime < tradeToTime
+bool inToAllocateTime   = operateTime > toAllocateFromTime and operateTime < tradeToTime
 
+bool    thereAlert      = false
+string  newAlertMessage = ''
 
 float price_symbol_1 = symbol_1 == ticker.standard() ? close : request.security(symbol_1, timeframe.main_period, close, ignore_invalid_symbol=true)
 float price_symbol_2 = symbol_2 == ticker.standard() ? close : request.security(symbol_2, timeframe.main_period, close, ignore_invalid_symbol=true)
 float price_symbol_3 = symbol_3 == ticker.standard() ? close : request.security(symbol_3, timeframe.main_period, close, ignore_invalid_symbol=true)
+float ema1Day_price_symbol_1 = EasyEMA(price_symbol_1, oneDayBars)
+float ema1Day_price_symbol_2 = EasyEMA(price_symbol_2, oneDayBars)
+float ema1Day_price_symbol_3 = EasyEMA(price_symbol_3, oneDayBars)
 
 float price_symbol_toChange = na
-price_symbol_toChange := symbol_toChange == symbol_1 ? price_symbol_1 : price_symbol_toChange
-price_symbol_toChange := symbol_toChange == symbol_2 ? price_symbol_2 : price_symbol_toChange
+price_symbol_toChange := symbol_toChange == symbol_1 and na(price_symbol_toChange) ? price_symbol_1 : price_symbol_toChange
+price_symbol_toChange := symbol_toChange == symbol_2 and na(price_symbol_toChange) ? price_symbol_2 : price_symbol_toChange
+price_symbol_toChange := symbol_toChange == symbol_3 and na(price_symbol_toChange) ? price_symbol_3 : price_symbol_toChange
 
 float priceToChange_symbol_1 = symbol_toChange == symbol_1 ? 1 : price_symbol_1 / price_symbol_toChange
 float priceToChange_symbol_2 = symbol_toChange == symbol_2 ? 1 : price_symbol_2 / price_symbol_toChange
+float priceToChange_symbol_3 = symbol_toChange == symbol_3 ? 1 : price_symbol_3 / price_symbol_toChange
 
 varip int seat_symbol_1 = Initial_seat_symbol_1
 varip int seat_symbol_2 = Initial_seat_symbol_2
@@ -98,73 +132,161 @@ varip int seat_symbol_3 = Initial_seat_symbol_3
 
 varip float position_symbol_1 = Initial_position_symbol_1
 varip float position_symbol_2 = Initial_position_symbol_2
+varip float position_symbol_3 = Initial_position_symbol_3
 
 varip float priceBuy_symbol_1 = Initial_priceBuy_symbol_1
 varip float priceBuy_symbol_2 = Initial_priceBuy_symbol_2
+varip float priceBuy_symbol_3 = Initial_priceBuy_symbol_3
 
 varip float priceToChangeBuy_symbol_1 = Initial_priceToChangeBuy_symbol_1
 varip float priceToChangeBuy_symbol_2 = Initial_priceToChangeBuy_symbol_2
+varip float priceToChangeBuy_symbol_3 = Initial_priceToChangeBuy_symbol_3
 
 float value_symbol_1 = position_symbol_1 * price_symbol_1
 float value_symbol_2 = position_symbol_2 * price_symbol_2
-float allValue = value_symbol_1 + value_symbol_2
+float value_symbol_3 = position_symbol_3 * price_symbol_3
+float allValue = value_symbol_1 + value_symbol_2 + value_symbol_3
 float allToChange = allValue / price_symbol_toChange
 float proportion_symbol_1 = value_symbol_1 / allValue
 float proportion_symbol_2 = value_symbol_2 / allValue
+float proportion_symbol_3 = value_symbol_3 / allValue
 
 varip float virtual_position_symbol_1 = na
 varip float virtual_position_symbol_2 = na
-float virtual_value_symbol_1 = virtual_position_symbol_1 * price_symbol_1
-float virtual_value_symbol_2 = virtual_position_symbol_2 * price_symbol_2
+varip float virtual_position_symbol_3 = na
+float virtual_value_symbol_1 = virtual_position_symbol_1 * ema1Day_price_symbol_1
+float virtual_value_symbol_2 = virtual_position_symbol_2 * ema1Day_price_symbol_2
+float virtual_value_symbol_3 = virtual_position_symbol_3 * ema1Day_price_symbol_3
 float virtual_proportion_symbol_1 = virtual_value_symbol_1 / allValue
 float virtual_proportion_symbol_2 = virtual_value_symbol_2 / allValue
+float virtual_proportion_symbol_3 = virtual_value_symbol_3 / allValue
 
-if inTradingTime and seat_symbol_1 == 0 and na(virtual_position_symbol_1)
-    virtual_position_symbol_1   :=  eachTargetProportion * allValue / price_symbol_1
+if inToAllocateTime and seat_symbol_1 == 0 and na(virtual_position_symbol_1)
+    if barstate.isrealtime
+        thereAlert      := true
+        newAlertMessage += 'symbol_1 未持仓, 进入虚拟仓时段, 设置虚拟持仓' + '\n'
+    virtual_position_symbol_1   :=  eachTargetProportion * allValue / ema1Day_price_symbol_1
     virtual_value_symbol_1      :=  eachTargetProportion * allValue
     virtual_proportion_symbol_1 :=  eachTargetProportion
-if inTradingTime and seat_symbol_2 == 0 and na(virtual_position_symbol_2)
-    virtual_position_symbol_2   :=  eachTargetProportion * allValue / price_symbol_2
+if inToAllocateTime and seat_symbol_2 == 0 and na(virtual_position_symbol_2)
+    if barstate.isrealtime
+        thereAlert      := true
+        newAlertMessage += 'symbol_2 未持仓, 进入虚拟仓时段, 设置虚拟持仓' + '\n'
+    virtual_position_symbol_2   :=  eachTargetProportion * allValue / ema1Day_price_symbol_2
     virtual_value_symbol_2      :=  eachTargetProportion * allValue
     virtual_proportion_symbol_2 :=  eachTargetProportion
-if virtual_proportion_symbol_1 > eachTargetProportion
-    virtual_position_symbol_1   :=  eachTargetProportion * allValue / price_symbol_1
+if inToAllocateTime and seat_symbol_3 == 0 and na(virtual_position_symbol_3)
+    if barstate.isrealtime
+        thereAlert      := true
+        newAlertMessage += 'symbol_3 未持仓, 进入虚拟仓时段, 设置虚拟持仓' + '\n'
+    virtual_position_symbol_3   :=  eachTargetProportion * allValue / ema1Day_price_symbol_3
+    virtual_value_symbol_3      :=  eachTargetProportion * allValue
+    virtual_proportion_symbol_3 :=  eachTargetProportion
+if inToAllocateTime and virtual_proportion_symbol_1 > upLimit
+    if barstate.isrealtime
+        thereAlert      := true
+        newAlertMessage += 'symbol_1 虚拟持仓比例上穿上限, 调整虚拟持仓, 降低仓位' + '\n'
+    virtual_position_symbol_1   :=  eachTargetProportion * allValue / ema1Day_price_symbol_1
     virtual_value_symbol_1      :=  eachTargetProportion * allValue
     virtual_proportion_symbol_1 :=  eachTargetProportion
-if virtual_proportion_symbol_2 > eachTargetProportion
-    virtual_position_symbol_2   :=  eachTargetProportion * allValue / price_symbol_2
+if inToAllocateTime and virtual_proportion_symbol_2 > upLimit
+    if barstate.isrealtime
+        thereAlert      := true
+        newAlertMessage += 'symbol_2 虚拟持仓比例上穿上限, 调整虚拟持仓, 降低仓位' + '\n'
+    virtual_position_symbol_2   :=  eachTargetProportion * allValue / ema1Day_price_symbol_2
     virtual_value_symbol_2      :=  eachTargetProportion * allValue
     virtual_proportion_symbol_2 :=  eachTargetProportion
+if inToAllocateTime and virtual_proportion_symbol_3 > upLimit
+    if barstate.isrealtime
+        thereAlert      := true
+        newAlertMessage += 'symbol_3 虚拟持仓比例上穿上限, 调整虚拟持仓, 降低仓位' + '\n'
+    virtual_position_symbol_3   :=  eachTargetProportion * allValue / ema1Day_price_symbol_3
+    virtual_value_symbol_3      :=  eachTargetProportion * allValue
+    virtual_proportion_symbol_3 :=  eachTargetProportion
+
+
+string toReduceSeatSymbol = na
+toReduceSeatSymbol  :=  inToAllocateTime and seat_symbol_1 > 1 and na(toReduceSeatSymbol) ? symbol_1 : toReduceSeatSymbol
+toReduceSeatSymbol  :=  inToAllocateTime and seat_symbol_2 > 1 and na(toReduceSeatSymbol) ? symbol_2 : toReduceSeatSymbol
+toReduceSeatSymbol  :=  inToAllocateTime and seat_symbol_3 > 1 and na(toReduceSeatSymbol) ? symbol_3 : toReduceSeatSymbol
+
+int new_seat_symbol_1 = seat_symbol_1
+int new_seat_symbol_2 = seat_symbol_2
+int new_seat_symbol_3 = seat_symbol_3
+
+bool toAllocate_symbol_1    = inToAllocateTime and seat_symbol_1 == 0 and virtual_proportion_symbol_1 < dnLimit
+bool toAllocate_symbol_2    = inToAllocateTime and seat_symbol_2 == 0 and virtual_proportion_symbol_2 < dnLimit
+bool toAllocate_symbol_3    = inToAllocateTime and seat_symbol_3 == 0 and virtual_proportion_symbol_3 < dnLimit
+
+bool toAllocate = false
+if inTradingTime and toAllocate_symbol_1
+    virtual_position_symbol_1 := na
+    new_seat_symbol_1   :=  1
+    new_seat_symbol_2   :=  toReduceSeatSymbol == symbol_2 ? seat_symbol_2 - 1 : seat_symbol_2
+    new_seat_symbol_3   :=  toReduceSeatSymbol == symbol_3 ? seat_symbol_3 - 1 : seat_symbol_3
+    toAllocate          :=  true
+if inTradingTime and toAllocate_symbol_2
+    virtual_position_symbol_2 := na
+    new_seat_symbol_1   :=  toReduceSeatSymbol == symbol_1 ? seat_symbol_1 - 1 : seat_symbol_1
+    new_seat_symbol_2   :=  1
+    new_seat_symbol_3   :=  toReduceSeatSymbol == symbol_3 ? seat_symbol_3 - 1 : seat_symbol_3
+    toAllocate          :=  true
+if inTradingTime and toAllocate_symbol_3
+    virtual_position_symbol_3 := na
+    new_seat_symbol_1   :=  toReduceSeatSymbol == symbol_1 ? seat_symbol_1 - 1 : seat_symbol_1
+    new_seat_symbol_2   :=  toReduceSeatSymbol == symbol_2 ? seat_symbol_2 - 1 : seat_symbol_2
+    new_seat_symbol_3   :=  1
+    toAllocate          :=  true
 
 bool toBalance = false
-if seat_symbol_1 > 0
+if inTradingTime and seat_symbol_1 > 0 and (not toAllocate)
     float this_seatProportion = proportion_symbol_1 / seat_symbol_1
-    bool  this_toBalance = false
-    this_toBalance := this_seatProportion > upLimit ? true : this_toBalance
-    this_toBalance := this_seatProportion < dnLimit ? true : this_toBalance
-    toBalance := this_toBalance ? true : toBalance
-if seat_symbol_2 > 0
+    bool  this_toBalance_up = this_seatProportion > upLimit ? true : false
+    bool  this_toBalance_dn = this_seatProportion < dnLimit ? true : false
+    toBalance := this_toBalance_up or this_toBalance_dn ? true : toBalance
+if inTradingTime and seat_symbol_2 > 0 and (not toAllocate)
     float this_seatProportion = proportion_symbol_2 / seat_symbol_2
-    bool  this_toBalance = false
-    this_toBalance := this_seatProportion > upLimit ? true : this_toBalance
-    this_toBalance := this_seatProportion < dnLimit ? true : this_toBalance
-    toBalance := this_toBalance ? true : toBalance
+    bool  this_toBalance_up = this_seatProportion > upLimit ? true : false
+    bool  this_toBalance_dn = this_seatProportion < dnLimit ? true : false
+    toBalance := this_toBalance_up or this_toBalance_dn ? true : toBalance
+if inTradingTime and seat_symbol_3 > 0 and (not toAllocate)
+    float this_seatProportion = proportion_symbol_3 / seat_symbol_3
+    bool  this_toBalance_up = this_seatProportion > upLimit ? true : false
+    bool  this_toBalance_dn = this_seatProportion < dnLimit ? true : false
+    toBalance := this_toBalance_up or this_toBalance_dn ? true : toBalance
 
-bool toAllocate_symbol_1    = seat_symbol_1 == 0 and virtual_proportion_symbol_1 < dnLimit
-bool toAllocate_symbol_2    = seat_symbol_2 == 0 and virtual_proportion_symbol_2 < dnLimit
+float new_position_symbol_1 =  na
+float new_position_symbol_2 =  na
+float new_position_symbol_3 =  na
+float newAdd_position_symbol_1 = na
+float newAdd_position_symbol_2 = na
+float newAdd_position_symbol_3 = na
 
-if isAuto and inTradingTime and toAllocate_symbol_1
-    virtual_position_symbol_1 := na
-if isAuto and inTradingTime and toAllocate_symbol_2
-    virtual_position_symbol_2 := na
 
-if isAuto and inTradingTime and (toBalance or toAllocate_symbol_1 or toAllocate_symbol_2)
-    float new_position_symbol_1 = eachTargetProportion * allValue / price_symbol_1
-    float new_position_symbol_2 = eachTargetProportion * allValue / price_symbol_2
-    float newAdd_position_symbol_1 = new_position_symbol_1 - position_symbol_1
-    float newAdd_position_symbol_2 = new_position_symbol_2 - position_symbol_2
-    seat_symbol_1       :=  1
-    seat_symbol_2       :=  1
+
+
+
+
+
+
+if isAuto and inTradingTime and (toBalance or toAllocate)
+    new_position_symbol_1 := new_seat_symbol_1 * eachTargetProportion * allValue / price_symbol_1
+    new_position_symbol_2 := new_seat_symbol_2 * eachTargetProportion * allValue / price_symbol_2
+    new_position_symbol_3 := new_seat_symbol_3 * eachTargetProportion * allValue / price_symbol_3
+    newAdd_position_symbol_1 := new_position_symbol_1 - position_symbol_1
+    newAdd_position_symbol_2 := new_position_symbol_2 - position_symbol_2
+    newAdd_position_symbol_3 := new_position_symbol_3 - position_symbol_3
+
+    seat_symbol_1       :=  new_seat_symbol_1
+    seat_symbol_2       :=  new_seat_symbol_2
+    seat_symbol_3       :=  new_seat_symbol_3
+
+
+
+
+
+
+
     priceBuy_symbol_1   :=  newAdd_position_symbol_1 < 0 ? priceBuy_symbol_1 : ( (position_symbol_1*priceBuy_symbol_1 + newAdd_position_symbol_1*price_symbol_1) / new_position_symbol_1 )
     priceBuy_symbol_2   :=  newAdd_position_symbol_2 < 0 ? priceBuy_symbol_2 : ( (position_symbol_2*priceBuy_symbol_2 + newAdd_position_symbol_2*price_symbol_2) / new_position_symbol_2 )
     priceToChangeBuy_symbol_1 :=  newAdd_position_symbol_1 < 0 ? priceToChangeBuy_symbol_1 : ( (position_symbol_1*priceToChangeBuy_symbol_1 + newAdd_position_symbol_1*priceToChange_symbol_1) / new_position_symbol_1 )
