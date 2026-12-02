@@ -109,6 +109,7 @@ bool inToAllocateTime   = operateTime > toAllocateFromTime and operateTime < tra
 
 bool    thereAlert      = false
 string  newAlertMessage = ''
+const int mustAlertTime = 60 * 60 * 1000
 
 float price_symbol_1 = symbol_1 == ticker.standard() ? close : request.security(symbol_1, timeframe.main_period, close, ignore_invalid_symbol=true)
 float price_symbol_2 = symbol_2 == ticker.standard() ? close : request.security(symbol_2, timeframe.main_period, close, ignore_invalid_symbol=true)
@@ -369,7 +370,10 @@ if isAuto and inTradingTime and (toBackToChange or toAllocate or toBalance)
     proportion_symbol_2         :=  seat_symbol_2 * eachTargetProportion
     proportion_symbol_3         :=  seat_symbol_3 * eachTargetProportion
     thereAlert                  :=  true
-    newAlertMessage             :=  '已设置自动调仓, 当前持仓已调整' + '\n\n'
+    newAlertMessage             :=   '已设置自动调仓, 当前持仓已调整： '                                           + '\n' + 
+                                     'symbol_1: ' + str.tostring(proportion_symbol_1 * 100, '0.00') + '%'       + '\n' + 
+                                     'symbol_2: ' + str.tostring(proportion_symbol_2 * 100, '0.00') + '%'       + '\n' + 
+                                     'symbol_3: ' + str.tostring(proportion_symbol_3 * 100, '0.00') + '%'       + '\n' + '\n'
 
 // total value multiple
 var float inFund = na
@@ -408,4 +412,27 @@ plot(virtual_proportion_symbol_3 * 100 , "virtual_proportion_symbol_3" , format 
 
 plot(tvm_value   , "tvm_value"   , color_tvmValue   , display = display.none)
 plot(tvm_toChange, "tvm_toChange", color_tvmToChange, display = display.none)
+
+varip int lastAlertTime = 0
+if barstate.isrealtime and ( thereAlert or (operatingTime - lastAlertTime > mustAlertTime) )
+    lastAlertTime := operatingTime
+    newAlertMessage +=        '当前持仓比例: '                                                      + '\n' + 
+                              'proportion_symbol_1: ' + str.tostring(proportion_symbol_1 * 100, '0.00') + '%' + '\n' + 
+                              'proportion_symbol_2: ' + str.tostring(proportion_symbol_2 * 100, '0.00') + '%' + '\n' + 
+                              'proportion_symbol_3: ' + str.tostring(proportion_symbol_3 * 100, '0.00') + '%' + '\n' +
+                              '当前虚拟持仓比例: '                                                      + '\n' +
+                              'virtual_proportion_symbol_1: ' + str.tostring(virtual_proportion_symbol_1 * 100, '0.00') + '%' + '\n' +
+                              'virtual_proportion_symbol_2: ' + str.tostring(virtual_proportion_symbol_2 * 100, '0.00') + '%' + '\n' +
+                              'virtual_proportion_symbol_3: ' + str.tostring(virtual_proportion_symbol_3 * 100, '0.00') + '%' + '\n' + '\n' +
+                              '当前持仓价值倍数: '                                                      + '\n' +
+                              'tvm_value: ' + str.tostring(tvm_value, '0.00') + '%' + '\n' +
+                              'tvm_toChange: ' + str.tostring(tvm_toChange, '0.00') + '%' + '\n' + '\n' +
+                              '当前时间: ' + str.format_time(operatingTime, timezone = "UTC+8") + '\n' +
+                              '当前交易时段: ' + tradeFromTimeString + ' ~ ' + tradeToTimeString + '\n' +
+                              '当前配置时段: ' + toAllocateFromTimeString + ' ~ ' + '\n' +
+                              '当前换仓标的: ' + symbol_toChange + '\n' +
+                              'uplimit: ' + str.tostring(upLimit * 100, '0.00') + '%' + '\n' +
+                              'dnlimit: ' + str.tostring(dnLimit * 100, '0.00') + '%' + '\n' + '\n'
+
+    alert(newAlertMessage, alert.freq_all)
 
