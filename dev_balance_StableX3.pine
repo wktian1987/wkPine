@@ -8,8 +8,8 @@ const int allSeats = 3
 simple float eachTargetProportion = 1 / allSeats
 
 string  Symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" , display = display.none)
-string  Symbol_2  =  input.symbol("CRYPTO:XMRUSD"   , "symbol" , group = "symbol_2 initial" , display = display.none)
-string  Symbol_3  =  input.symbol("CRYPTO:ZECUSD"   , "symbol" , group = "symbol_3 initial" , display = display.none)
+string  Symbol_2  =  input.symbol("CRYPTO:ZECUSD"   , "symbol" , group = "symbol_2 initial" , display = display.none)
+string  Symbol_3  =  input.symbol("CRYPTO:XMRUSD"   , "symbol" , group = "symbol_3 initial" , display = display.none)
 
 int   Initial_seat_symbol_1 = input.int(3 , "seat" , minval = 0, group = "symbol_1 initial" , display = display.none)
 int   Initial_seat_symbol_2 = input.int(0 , "seat" , minval = 0, group = "symbol_2 initial" , display = display.none)
@@ -47,12 +47,12 @@ simple int TradeFromUTC     = input.int   (8    , "+" , minval = 0    , maxval =
 simple int tradeFromTime        = timestamp("UTC+" + str.tostring(TradeFromUTC), TradeFromYear, TradeFromMonth, TradeFromDay, TradeFromH, TradeFromM, 0)
 var string tradeFromTimeString  = str.format_time(tradeFromTime, timezone = "UTC+8")
 
-simple int TradeToYear      = input.int   (2027 , "Y" , minval = 1970 , maxval = 2026 , inline = "traceFrom"    , group = "traceFrom" , display = display.none    )
-simple int TradeToMonth     = input.int   (1    , "M" , minval = 1    , maxval = 12   , inline = "traceFrom"    , group = "traceFrom" , display = display.none    )
-simple int TradeToDay       = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "traceFrom"    , group = "traceFrom" , display = display.none    )
-simple int TradeToH         = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
-simple int TradeToM         = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
-simple int TradeToUTC       = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "traceFromT"   , group = "traceFrom" , display = display.none    )
+simple int TradeToYear      = input.int   (2027 , "Y" , minval = 1970 , maxval = 2029 , inline = "traceTo"    , group = "traceTo" , display = display.none    )
+simple int TradeToMonth     = input.int   (1    , "M" , minval = 1    , maxval = 12   , inline = "traceTo"    , group = "traceTo" , display = display.none    )
+simple int TradeToDay       = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "traceTo"    , group = "traceTo" , display = display.none    )
+simple int TradeToH         = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "traceToT"   , group = "traceTo" , display = display.none    )
+simple int TradeToM         = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "traceToT"   , group = "traceTo" , display = display.none    )
+simple int TradeToUTC       = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "traceToT"   , group = "traceTo" , display = display.none    )
 simple int tradeToTime        = timestamp("UTC+" + str.tostring(TradeToUTC), TradeToYear, TradeToMonth, TradeToDay, TradeToH, TradeToM, 0)
 var string tradeToTimeString  = str.format_time(tradeToTime, timezone = "UTC+8")
 
@@ -109,7 +109,8 @@ bool inToAllocateTime   = operateTime > toAllocateFromTime and operateTime < tra
 
 bool    thereAlert      = false
 string  newAlertMessage = ''
-const int mustAlertTime = 60 * 60 * 1000
+const int mustAlertTimeInterval =  60 * 60 * 1000
+const int minAlertsInterval     =  5  * 60 * 1000
 
 float price_symbol_1 = symbol_1 == ticker.standard() ? close : request.security(symbol_1, timeframe.main_period, close, ignore_invalid_symbol=true)
 float price_symbol_2 = symbol_2 == ticker.standard() ? close : request.security(symbol_2, timeframe.main_period, close, ignore_invalid_symbol=true)
@@ -232,9 +233,9 @@ float new_virtual_position_symbol_2 = virtual_position_symbol_2
 float new_virtual_position_symbol_3 = virtual_position_symbol_3
 
 
-bool toBackToChange_symbol_1 = (symbol_1 != Symbol_toChange) and (priceToChange_symbol_1 > backToChangeMul * priceToChangeBuy_symbol_1)
-bool toBackToChange_symbol_2 = (symbol_2 != Symbol_toChange) and (priceToChange_symbol_2 > backToChangeMul * priceToChangeBuy_symbol_2)
-bool toBackToChange_symbol_3 = (symbol_3 != Symbol_toChange) and (priceToChange_symbol_3 > backToChangeMul * priceToChangeBuy_symbol_3)
+bool toBackToChange_symbol_1 = (symbol_1 != Symbol_toChange) and (seat_symbol_1 > 0) and (priceToChange_symbol_1 > backToChangeMul * priceToChangeBuy_symbol_1)
+bool toBackToChange_symbol_2 = (symbol_2 != Symbol_toChange) and (seat_symbol_2 > 0) and (priceToChange_symbol_2 > backToChangeMul * priceToChangeBuy_symbol_2)
+bool toBackToChange_symbol_3 = (symbol_3 != Symbol_toChange) and (seat_symbol_3 > 0) and (priceToChange_symbol_3 > backToChangeMul * priceToChangeBuy_symbol_3)
 
 bool toBackToChange = false
 if inTradingTime and toBackToChange_symbol_1
@@ -307,22 +308,25 @@ if inTradingTime and (not toBackToChange) and (not toAllocate) and (seat_symbol_
     bool  this_toBalance_up = this_seatProportion > upLimit
     bool  this_toBalance_dn = this_seatProportion < dnLimit
     toBalance := this_toBalance_up or this_toBalance_dn ? true : toBalance
-    thereAlert          :=  true
-    newAlertMessage     +=  'toBalance: \n' + 'symbol_1 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + str.tostring(this_seatProportion * 100, '0.00') + '%' + '\n'
+    if this_toBalance_up or this_toBalance_dn
+        thereAlert       :=  true
+        newAlertMessage  +=  'toBalance: \n' + 'symbol_1 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + str.tostring(this_seatProportion * 100, '0.00') + '%' + '\n'
 if inTradingTime and (not toBackToChange) and (not toAllocate) and (seat_symbol_2 > 0)
     float this_seatProportion = proportion_symbol_2 / seat_symbol_2
     bool  this_toBalance_up = this_seatProportion > upLimit
     bool  this_toBalance_dn = this_seatProportion < dnLimit
     toBalance := this_toBalance_up or this_toBalance_dn ? true : toBalance
-    thereAlert          :=  true
-    newAlertMessage     +=  'toBalance: \n' + 'symbol_2 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + str.tostring(this_seatProportion * 100, '0.00') + '%' + '\n'
+    if this_toBalance_up or this_toBalance_dn
+        thereAlert       :=  true
+        newAlertMessage  +=  'toBalance: \n' + 'symbol_2 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + str.tostring(this_seatProportion * 100, '0.00') + '%' + '\n'
 if inTradingTime and (not toBackToChange) and (not toAllocate) and (seat_symbol_3 > 0)
     float this_seatProportion = proportion_symbol_3 / seat_symbol_3
     bool  this_toBalance_up = this_seatProportion > upLimit
     bool  this_toBalance_dn = this_seatProportion < dnLimit
     toBalance := this_toBalance_up or this_toBalance_dn ? true : toBalance
-    thereAlert          :=  true
-    newAlertMessage     +=  'toBalance: \n' + 'symbol_3 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + str.tostring(this_seatProportion * 100, '0.00') + '%' + '\n'
+    if this_toBalance_up or this_toBalance_dn
+        thereAlert       :=  true
+        newAlertMessage  +=  'toBalance: \n' + 'symbol_3 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + str.tostring(this_seatProportion * 100, '0.00') + '%' + '\n'
 if toBalance and thereAlert
     newAlertMessage += '\n'
 
@@ -357,6 +361,9 @@ if isAuto and inTradingTime and (toBackToChange or toAllocate or toBalance)
     position_symbol_1           :=  new_position_symbol_1
     position_symbol_2           :=  new_position_symbol_2
     position_symbol_3           :=  new_position_symbol_3
+    virtual_position_symbol_1   :=  new_virtual_position_symbol_1
+    virtual_position_symbol_2   :=  new_virtual_position_symbol_2
+    virtual_position_symbol_3   :=  new_virtual_position_symbol_3
     priceBuy_symbol_1           :=  new_priceBuy_symbol_1
     priceBuy_symbol_2           :=  new_priceBuy_symbol_2
     priceBuy_symbol_3           :=  new_priceBuy_symbol_3
@@ -414,7 +421,7 @@ plot(tvm_value   , "tvm_value"   , color_tvmValue   , display = display.none)
 plot(tvm_toChange, "tvm_toChange", color_tvmToChange, display = display.none)
 
 varip int lastAlertTime = 0
-if barstate.isrealtime and ( thereAlert or (operateTime - lastAlertTime > mustAlertTime) )
+if barstate.isrealtime and (operateTime - lastAlertTime > minAlertsInterval) and ( thereAlert or (operateTime - lastAlertTime > mustAlertTimeInterval) )
     lastAlertTime := operateTime
     newAlertMessage +=        '当前持仓比例: '                                                      + '\n' + 
                               'proportion_symbol_1: ' + str.tostring(proportion_symbol_1 * 100, '0.00') + '%' + '\n' + 
@@ -425,8 +432,8 @@ if barstate.isrealtime and ( thereAlert or (operateTime - lastAlertTime > mustAl
                               'virtual_proportion_symbol_2: ' + str.tostring(virtual_proportion_symbol_2 * 100, '0.00') + '%' + '\n' +
                               'virtual_proportion_symbol_3: ' + str.tostring(virtual_proportion_symbol_3 * 100, '0.00') + '%' + '\n' + '\n' +
                               '当前持仓价值倍数: '                                                      + '\n' +
-                              'tvm_value: ' + str.tostring(tvm_value, '0.00') + '%' + '\n' +
-                              'tvm_toChange: ' + str.tostring(tvm_toChange, '0.00') + '%' + '\n' + '\n' +
+                              'tvm_value: ' + str.tostring(tvm_value, '0.00') + '\n' +
+                              'tvm_toChange: ' + str.tostring(tvm_toChange, '0.00') + '\n' + '\n' +
                               '当前时间: ' + str.format_time(operateTime, timezone = "UTC+8") + '\n' +
                               '当前交易时段: ' + tradeFromTimeString + ' ~ ' + tradeToTimeString + '\n' +
                               '当前配置时段: ' + toAllocateFromTimeString + ' ~ ' + '\n' +
@@ -435,4 +442,3 @@ if barstate.isrealtime and ( thereAlert or (operateTime - lastAlertTime > mustAl
                               'dnlimit: ' + str.tostring(dnLimit * 100, '0.00') + '%' + '\n' + '\n'
 
     alert(newAlertMessage, alert.freq_all)
-
