@@ -5,7 +5,7 @@ indicator("stableX3")
 simple int oneDayBars = math.floor(24 * 60 * 60 / timeframe.in_seconds())
 
 const int allSeats = 3
-simple float eachTargetProportion = 1 / allSeats
+const float eachTargetProportion = 1 / allSeats
 
 string  Symbol_1  =  input.symbol("CRYPTO:BTCUSD"   , "symbol" , group = "symbol_1 initial" ) //, display = display.none)
 string  Symbol_2  =  input.symbol("CRYPTO:ZECUSD"   , "symbol" , group = "symbol_2 initial" ) //, display = display.none)
@@ -19,43 +19,47 @@ float Initial_position_symbol_1 = input.float(1 , "position" , minval = 0 , grou
 float Initial_position_symbol_2 = input.float(0 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
 float Initial_position_symbol_3 = input.float(0 , "position" , minval = 0 , group = "symbol_3 initial" , display = display.none)
 
-string IsAuto = input.string("YES", options = ["YES", "NO"], group = "others", display = display.none)
+string IsAuto = input.string("NO", options = ["YES", "NO"], group = "others", display = display.none)
 bool isAuto = IsAuto == "YES"
 
 string Symbol_3_byMain = input.string('bySpecified' , options = ['YES', 'bySpecified'], group = 'others' ,display = display.none)
 string Symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2", "symbol_3"], group = "others", display = display.none)
 float  backToChangeMul = input.float(1.5, minval = 1.1 , group = 'others', display=display.none)
 
-bool  CalculateLimitByEachChange = input.bool(false, group = 'others', display = display.none)
-float calculateLimitByEachChange = 0.01 * input.float(10, 'calculateLimitByEachChange(%)', minval = 5 , group = "others" , display = display.none, active = CalculateLimitByEachChange)
-float defaultLimitChg = 0.01 * input.float(2, 'defaultLimitChg(%)', minval = 0 , group = "others" , display = display.none, active = not CalculateLimitByEachChange)
+string CalculateLimitByEachChange = input.string("YES", options = ["YES", "NO"], group = "others", display = display.none)
+bool toCalculateLimitByEachChange = CalculateLimitByEachChange == "YES"
+float calculateLimitByEachChange = 0.01 * input.float(10, 'calculateLimitByEachChange(%)', minval = 5 , group = "others" , display = display.none, active = toCalculateLimitByEachChange)
+float defaultLimitChg = 0.01 * input.float(2, 'defaultLimitChg(%)', minval = 0 , group = "others" , display = display.none, active = not toCalculateLimitByEachChange)
 
-simple int TradeFromYear    = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
-simple int TradeFromMonth   = input.int   (1    , "M" , minval = 1    , maxval = 12   , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
-simple int TradeFromDay     = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
-simple int TradeFromH       = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "tradeFromT"   , group = "traceFrom" , display = display.none    )
-simple int TradeFromM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "tradeFromT"   , group = "traceFrom" , display = display.none    )
-simple int TradeFromUTC     = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "tradeFromT"   , group = "traceFrom" , display = display.none    )
-simple int tradeFromTime        = timestamp("UTC+" + str.tostring(TradeFromUTC), TradeFromYear, TradeFromMonth, TradeFromDay, TradeFromH, TradeFromM, 0)
-var string tradeFromTimeString  = str.format_time(tradeFromTime, timezone = "UTC+8")
+float InAllFund     = input.float(30000 , minval = 1000  , group = 'others' , display=display.none, active = not isAuto)
+float InAllToChange = input.float(0.5   , minval = 0.01  , group = 'others' , display=display.none, active = not isAuto)
 
-simple int TradeToYear      = input.int   (2027 , "Y" , minval = 1970 , maxval = 2029 , inline = "traceTo"    , group = "traceTo" , display = display.none    )
-simple int TradeToMonth     = input.int   (1    , "M" , minval = 1    , maxval = 12   , inline = "traceTo"    , group = "traceTo" , display = display.none    )
-simple int TradeToDay       = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "traceTo"    , group = "traceTo" , display = display.none    )
-simple int TradeToH         = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "traceToT"   , group = "traceTo" , display = display.none    )
-simple int TradeToM         = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "traceToT"   , group = "traceTo" , display = display.none    )
-simple int TradeToUTC       = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "traceToT"   , group = "traceTo" , display = display.none    )
-simple int tradeToTime        = timestamp("UTC+" + str.tostring(TradeToUTC), TradeToYear, TradeToMonth, TradeToDay, TradeToH, TradeToM, 0)
-var string tradeToTimeString  = str.format_time(tradeToTime, timezone = "UTC+8")
+int TradeFromYear    = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
+int TradeFromMonth   = input.int   (12   , "M" , minval = 1    , maxval = 12   , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
+int TradeFromDay     = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
+int TradeFromH       = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "tradeFromT"   , group = "traceFrom" , display = display.none    )
+int TradeFromM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "tradeFromT"   , group = "traceFrom" , display = display.none    )
+int TradeFromUTC     = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "tradeFromT"   , group = "traceFrom" , display = display.none    )
+int tradeFromTime           = timestamp("UTC+" + str.tostring(TradeFromUTC), TradeFromYear, TradeFromMonth, TradeFromDay, TradeFromH, TradeFromM, 0)
+string tradeFromTimeString  = str.format_time(tradeFromTime, timezone = "UTC+8")
 
-simple int ToAllocateFromYear    = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "toAllocateFrom"    , group = "toAllocate_trace" , display = display.none    )
-simple int ToAllocateFromMonth   = input.int   (1    , "M" , minval = 1    , maxval = 12   , inline = "toAllocateFrom"    , group = "toAllocate_trace" , display = display.none    )
-simple int ToAllocateFromDay     = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "toAllocateFrom"    , group = "toAllocate_trace" , display = display.none    )
-simple int ToAllocateFromH       = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "toAllocateFromT"   , group = "toAllocate_trace" , display = display.none    )
-simple int ToAllocateFromM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "toAllocateFromT"   , group = "toAllocate_trace" , display = display.none    )
-simple int ToAllocateFromUTC     = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "toAllocateFromT"   , group = "toAllocate_trace" , display = display.none    )
-simple int toAllocateFromTime           = timestamp("UTC+" + str.tostring(ToAllocateFromUTC), ToAllocateFromYear, ToAllocateFromMonth, ToAllocateFromDay, ToAllocateFromH, ToAllocateFromM, 0)
-var string toAllocateFromTimeString     = str.format_time(toAllocateFromTime, timezone = "UTC+8")
+int TradeToYear      = input.int   (2028 , "Y" , minval = 1970 , maxval = 2029 , inline = "traceTo"    , group = "traceTo" , display = display.none    )
+int TradeToMonth     = input.int   (1    , "M" , minval = 1    , maxval = 12   , inline = "traceTo"    , group = "traceTo" , display = display.none    )
+int TradeToDay       = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "traceTo"    , group = "traceTo" , display = display.none    )
+int TradeToH         = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "traceToT"   , group = "traceTo" , display = display.none    )
+int TradeToM         = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "traceToT"   , group = "traceTo" , display = display.none    )
+int TradeToUTC       = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "traceToT"   , group = "traceTo" , display = display.none    )
+int tradeToTime             = timestamp("UTC+" + str.tostring(TradeToUTC), TradeToYear, TradeToMonth, TradeToDay, TradeToH, TradeToM, 0)
+string tradeToTimeString    = str.format_time(tradeToTime, timezone = "UTC+8")
+
+int ToAllocateFromYear    = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "toAllocateFrom"    , group = "toAllocate_trace" , display = display.none    )
+int ToAllocateFromMonth   = input.int   (12   , "M" , minval = 1    , maxval = 12   , inline = "toAllocateFrom"    , group = "toAllocate_trace" , display = display.none    )
+int ToAllocateFromDay     = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "toAllocateFrom"    , group = "toAllocate_trace" , display = display.none    )
+int ToAllocateFromH       = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "toAllocateFromT"   , group = "toAllocate_trace" , display = display.none    )
+int ToAllocateFromM       = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "toAllocateFromT"   , group = "toAllocate_trace" , display = display.none    )
+int ToAllocateFromUTC     = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "toAllocateFromT"   , group = "toAllocate_trace" , display = display.none    )
+int toAllocateFromTime           = timestamp("UTC+" + str.tostring(ToAllocateFromUTC), ToAllocateFromYear, ToAllocateFromMonth, ToAllocateFromDay, ToAllocateFromH, ToAllocateFromM, 0)
+string toAllocateFromTimeString  = str.format_time(toAllocateFromTime, timezone = "UTC+8")
 
 EasyEMA(float val, int overBarN) =>
     var easyEMA = val
@@ -76,12 +80,12 @@ Get_UpDnLimit(simple bool toCalculate, simple float calPct, simple float default
         dnLimit := (1 - calPct) / (allSeats - calPct)
     [upLimit, dnLimit]
 
-[upLimit, dnLimit] = Get_UpDnLimit(CalculateLimitByEachChange, calculateLimitByEachChange, defaultLimitChg, allSeats)
+[upLimit, dnLimit] = Get_UpDnLimit(toCalculateLimitByEachChange, calculateLimitByEachChange, defaultLimitChg, allSeats)
 
 var string symbol_1             = ''
 var string symbol_2             = ''
 var string symbol_3             = ''
-var string symbol_toChange      = ''
+var string symbol_toChange      = na
 
 if barstate.isfirst
     if not (Initial_seat_symbol_1 + Initial_seat_symbol_2 + Initial_seat_symbol_3 == allSeats)
@@ -89,9 +93,9 @@ if barstate.isfirst
     symbol_1        :=  Symbol_1
     symbol_2        :=  Symbol_2
     symbol_3        :=  Symbol_3_byMain == 'bySpecified' ? Symbol_3 : ticker.standard()
-    symbol_toChange :=  Symbol_toChange == 'symbol_1' and symbol_toChange == '' ? symbol_1 : symbol_toChange
-    symbol_toChange :=  Symbol_toChange == 'symbol_2' and symbol_toChange == '' ? symbol_2 : symbol_toChange
-    symbol_toChange :=  Symbol_toChange == 'symbol_3' and symbol_toChange == '' ? symbol_3 : symbol_toChange
+    symbol_toChange :=  Symbol_toChange == 'symbol_1' and na(symbol_toChange) ? symbol_1 : symbol_toChange
+    symbol_toChange :=  Symbol_toChange == 'symbol_2' and na(symbol_toChange) ? symbol_2 : symbol_toChange
+    symbol_toChange :=  Symbol_toChange == 'symbol_3' and na(symbol_toChange) ? symbol_3 : symbol_toChange
 
 int  operateTime        = barstate.isrealtime ? timenow : time_close
 bool inTradingTime      = operateTime > tradeFromTime      and operateTime < tradeToTime
@@ -139,16 +143,18 @@ float proportion_symbol_1 = value_symbol_1 / allValue
 float proportion_symbol_2 = value_symbol_2 / allValue
 float proportion_symbol_3 = value_symbol_3 / allValue
 
-var float inFund = na
-if inTradingTime and na(inFund)
-    inFund := position_symbol_1 * price_symbol_1 + position_symbol_2 * price_symbol_2 + position_symbol_3 * price_symbol_3
+varip float inFund              = na
+varip float inToChange          = na
+varip float inToChange_lastBack = na
+if (na(inFund) and na(inToChange) or na(inToChange_lastBack)) and isAuto and inTradingTime
+    inFund              := allValue
+    inToChange          := allToChange
+    inToChange_lastBack := inToChange
     if inFund < 1000
         runtime.error("inFund must be bigger than 1000")   
-var float inToChange = na
-if inTradingTime and na(inToChange)
-    inToChange := position_symbol_1 * priceToChange_symbol_1 + position_symbol_2 * priceToChange_symbol_2 + position_symbol_3 * priceToChange_symbol_3
-var float inToChange_lastBack = na
-if inTradingTime and (not na(inToChange)) and na(inToChange_lastBack)
+if (na(inFund) and na(inToChange) or na(inToChange_lastBack)) and (not isAuto) and inTradingTime
+    inFund              := InAllFund
+    inToChange          := InAllToChange
     inToChange_lastBack := inToChange
 
 varip float virtual_position_symbol_1 = na
@@ -229,7 +235,7 @@ bool  ToBackToChange = toChangeMul > backToChangeMul
 bool  toBackToChange = false
 if inTradingTime and ToBackToChange
     new_inToChange_lastBack         :=  allToChange
-    new_seat_symbol_1               :=  symbol_toChange == Symbol_1 ? allSeats : 0
+    new_seat_symbol_1               :=  symbol_toChange == symbol_1 ? allSeats : 0
     new_seat_symbol_2               :=  symbol_toChange == symbol_2 ? allSeats : 0
     new_seat_symbol_3               :=  symbol_toChange == symbol_3 ? allSeats : 0
     new_virtual_position_symbol_1   :=  symbol_toChange == symbol_1 ? na : eachTargetProportion * allValue / ema1Day_price_symbol_1
@@ -368,8 +374,8 @@ color_tvmValue := tvm_value < 0.99 ? color_reddd : color_tvmValue
 
 float tvm_toChange = allToChange / inToChange
 color color_tvmToChange = color_bluee
-color_tvmToChange := tvm_value > 1.01 ? color_green : color_tvmToChange
-color_tvmToChange := tvm_value < 0.99 ? color_reddd : color_tvmToChange
+color_tvmToChange := tvm_toChange > 1.01 ? color_green : color_tvmToChange
+color_tvmToChange := tvm_toChange < 0.99 ? color_reddd : color_tvmToChange
 
 color color_toChangeMul = color_bluee
 color_toChangeMul := toChangeMul > backToChangeMul ? color_green : color_toChangeMul
@@ -391,12 +397,26 @@ plot(toChangeMul, 'toChangeMul', color_toChangeMul, display = display.none)
 plot(upLimit * 100, 'upLimit', color_green , format = format.percent , display = display.none)
 plot(dnLimit * 100, 'dnLimit', color_reddd , format = format.percent , display = display.none)
 
-varip float rcd_proportion_symbol_1 = proportion_symbol_1
-varip float rcd_proportion_symbol_2 = proportion_symbol_2
-varip float rcd_proportion_symbol_3 = proportion_symbol_3
-varip float rcd_virtual_proportion_symbol_1 = virtual_proportion_symbol_1
-varip float rcd_virtual_proportion_symbol_2 = virtual_proportion_symbol_2
-varip float rcd_virtual_proportion_symbol_3 = virtual_proportion_symbol_3
+varip float rcd_proportion_symbol_1 = na
+varip float rcd_proportion_symbol_2 = na
+varip float rcd_proportion_symbol_3 = na
+varip float rcd_virtual_proportion_symbol_1 = na
+varip float rcd_virtual_proportion_symbol_2 = na
+varip float rcd_virtual_proportion_symbol_3 = na
+if na(rcd_proportion_symbol_1) and (not na(proportion_symbol_1))
+    rcd_proportion_symbol_1 := proportion_symbol_1
+if na(rcd_proportion_symbol_2) and (not na(proportion_symbol_2))
+    rcd_proportion_symbol_2 := proportion_symbol_2
+if na(rcd_proportion_symbol_3) and (not na(proportion_symbol_3))
+    rcd_proportion_symbol_3 := proportion_symbol_3
+if na(rcd_virtual_proportion_symbol_1) and (not na(virtual_proportion_symbol_1))
+    rcd_virtual_proportion_symbol_1 := virtual_proportion_symbol_1
+if na(rcd_virtual_proportion_symbol_2) and (not na(virtual_proportion_symbol_2))
+    rcd_virtual_proportion_symbol_2 := virtual_proportion_symbol_2
+if na(rcd_virtual_proportion_symbol_3) and (not na(virtual_proportion_symbol_3))
+    rcd_virtual_proportion_symbol_3 := virtual_proportion_symbol_3
+
+
 BigProportionChangeAlert(float value, float rcd_value, string symbol_name, float alertChangeLimit = 0.01) =>
     bool    thereBigChange      = false
     string  bigChangeMessage    = ''
@@ -465,9 +485,11 @@ if barstate.isrealtime and canAlert and (thereAlert or mustAlert)
                          '当前持仓价值倍数: '                                   + '\n' +
                          'tvm_value: '    + str.tostring(tvm_value   , '0.00') + '\n' +
                          'tvm_toChange: ' + str.tostring(tvm_toChange, '0.00') + '\n' +
+                         "allValue: " + str.tostring(allValue, '0.0') + '\n' +
+                         'allToChange: ' + str.tostring(allToChange, '0.000') + '\n' + 
                          'updnLimit method: ' + 
-                         (    CalculateLimitByEachChange ? 'calculateLimitByEachChange: ' + str.tostring(calculateLimitByEachChange * 100, '0.0') + '%' + '\n' : '') + 
-                         (not CalculateLimitByEachChange ? 'defaultLimitChg: '            + str.tostring(defaultLimitChg            * 100, '0.0') + '%' + '\n' : '') +
+                         (    toCalculateLimitByEachChange ? 'calculateLimitByEachChange: ' + str.tostring(calculateLimitByEachChange * 100, '0.0') + '%' + '\n' : '') + 
+                         (not toCalculateLimitByEachChange ? 'defaultLimitChg: '            + str.tostring(defaultLimitChg            * 100, '0.0') + '%' + '\n' : '') +
                          'uplimit: ' + str.tostring(upLimit * 100, '0.00') + '%' + '\n' +
                          'dnlimit: ' + str.tostring(dnLimit * 100, '0.00') + '%' + '\n' + 
                          'toChangeMul: ' + str.tostring(toChangeMul) + ' ; ' + 'symbol_toChange: ' + symbol_toChange + ' ; ' + 'backToChangeMul: ' + str.tostring(backToChangeMul) + '\n' + 
