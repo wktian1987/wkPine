@@ -421,24 +421,35 @@ plot(tvm_value   , "tvm_value"   , color_tvmValue   , display = display.none)
 plot(tvm_toChange, "tvm_toChange", color_tvmToChange, display = display.none)
 
 varip int lastAlertTime = 0
-if barstate.isrealtime and (operateTime - lastAlertTime > minAlertsInterval) and ( thereAlert or (operateTime - lastAlertTime > mustAlertTimeInterval) )
+bool  mustAlert = operateTime - lastAlertTime > mustAlertTimeInterval
+if mustAlert and (not thereAlert)
+    thereAlert := true
+    newAlertMessage := 'mustAlert: ' + '\n\n'
+if barstate.isrealtime and (operateTime - lastAlertTime > minAlertsInterval) and thereAlert
     lastAlertTime := operateTime
-    newAlertMessage +=        '当前持仓比例: '                                                      + '\n' + 
-                              'proportion_symbol_1: ' + str.tostring(proportion_symbol_1 * 100, '0.00') + '%' + '\n' + 
-                              'proportion_symbol_2: ' + str.tostring(proportion_symbol_2 * 100, '0.00') + '%' + '\n' + 
-                              'proportion_symbol_3: ' + str.tostring(proportion_symbol_3 * 100, '0.00') + '%' + '\n' +
-                              '当前虚拟持仓比例: '                                                      + '\n' +
-                              'virtual_proportion_symbol_1: ' + str.tostring(virtual_proportion_symbol_1 * 100, '0.00') + '%' + '\n' +
-                              'virtual_proportion_symbol_2: ' + str.tostring(virtual_proportion_symbol_2 * 100, '0.00') + '%' + '\n' +
-                              'virtual_proportion_symbol_3: ' + str.tostring(virtual_proportion_symbol_3 * 100, '0.00') + '%' + '\n' + '\n' +
-                              '当前持仓价值倍数: '                                                      + '\n' +
-                              'tvm_value: ' + str.tostring(tvm_value, '0.00') + '\n' +
-                              'tvm_toChange: ' + str.tostring(tvm_toChange, '0.00') + '\n' + '\n' +
-                              '当前时间: ' + str.format_time(operateTime, timezone = "UTC+8") + '\n' +
-                              '当前交易时段: ' + tradeFromTimeString + ' ~ ' + tradeToTimeString + '\n' +
-                              '当前配置时段: ' + toAllocateFromTimeString + ' ~ ' + '\n' +
-                              '当前换仓标的: ' + symbol_toChange + '\n' +
-                              'uplimit: ' + str.tostring(upLimit * 100, '0.00') + '%' + '\n' +
-                              'dnlimit: ' + str.tostring(dnLimit * 100, '0.00') + '%' + '\n' + '\n'
+    newAlertMessage +=    
+                         '当前持仓比例: '                                                                 + '\n' + 
+                         'proportion_symbol_1: ' + str.tostring(proportion_symbol_1 * 100, '0.00') + '%' + '\n' + 
+                         'proportion_symbol_2: ' + str.tostring(proportion_symbol_2 * 100, '0.00') + '%' + '\n' + 
+                         'proportion_symbol_3: ' + str.tostring(proportion_symbol_3 * 100, '0.00') + '%' + '\n' +
+                         '当前虚拟持仓比例: '                                                                              + '\n' +
+                         'virtual_proportion_symbol_1: ' + str.tostring(virtual_proportion_symbol_1 * 100, '0.00') + '%' + '\n' +
+                         'virtual_proportion_symbol_2: ' + str.tostring(virtual_proportion_symbol_2 * 100, '0.00') + '%' + '\n' +
+                         'virtual_proportion_symbol_3: ' + str.tostring(virtual_proportion_symbol_3 * 100, '0.00') + '%' + '\n' +
+                         '当前持仓价值倍数: '                                   + '\n' +
+                         'tvm_value: '    + str.tostring(tvm_value   , '0.00') + '\n' +
+                         'tvm_toChange: ' + str.tostring(tvm_toChange, '0.00') + '\n' +
+                         'updnLimit method: ' + 
+                         (    CalculateLimitByEachChange ? 'calculateLimitByEachChange: ' + str.tostring(calculateLimitByEachChange * 100, '0.0') + '%' + '\n' : '') + 
+                         (not CalculateLimitByEachChange ? 'defaultLimitChg: '            + str.tostring(defaultLimitChg            * 100, '0.0') + '%' + '\n' : '') +
+                         'uplimit: ' + str.tostring(upLimit * 100, '0.00') + '%' + '\n' +
+                         'dnlimit: ' + str.tostring(dnLimit * 100, '0.00') + '%' + '\n' + 
+                         'symbol_toChange: ' + symbol_toChange + ' ; ' + 'backToChangeMul: ' + str.tostring(backToChangeMul) + '\n' + 
+                         'symbol_1: ' + symbol_1 + '\n' +
+                         'symbol_2: ' + symbol_2 + '\n' +
+                         'symbol_3: ' + symbol_3 + '\n' +
+                         '当前时间: ' + str.format_time(operateTime, timezone = "UTC+8") + '\n' +
+                         '当前交易时段: ' + tradeFromTimeString + ' -> ' + tradeToTimeString + '\n' +
+                         '当前配置时段: ' + toAllocateFromTimeString + ' -> ' + '\n'
 
     alert(newAlertMessage, alert.freq_all)
