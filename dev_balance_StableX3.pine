@@ -2,8 +2,6 @@
 
 indicator("stableX3")
 
-simple int oneDayBars = math.floor(24 * 60 * 60 / timeframe.in_seconds())
-
 const int allSeats = 3
 const float eachTargetProportion = 1 / allSeats
 
@@ -31,8 +29,9 @@ bool toCalculateLimitByEachChange = CalculateLimitByEachChange == "YES"
 float calculateLimitByEachChange = 0.01 * input.float(10, 'calculateLimitByEachChange(%)', minval = 5 , group = "others" , display = display.none, active = toCalculateLimitByEachChange)
 float defaultLimitChg = 0.01 * input.float(2, 'defaultLimitChg(%)', minval = 0 , group = "others" , display = display.none, active = not toCalculateLimitByEachChange)
 
-float InAllFund     = input.float(30000 , minval = 1000  , group = 'others' , display=display.none, active = not isAuto)
-float InAllToChange = input.float(0.5   , minval = 0.01  , group = 'others' , display=display.none, active = not isAuto)
+float InAllFund             = input.float(30000 , minval = 1000  , group = 'others' , display=display.none, active = not isAuto)
+float InAllToChange         = input.float(0.5   , minval = 0.01  , group = 'others' , display=display.none, active = not isAuto)
+float InToChange_lastBack   = input.float(0.5   , minval = 0.01  , group = 'others' , display=display.none, active = not isAuto)
 
 int TradeFromYear    = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
 int TradeFromMonth   = input.int   (12   , "M" , minval = 1    , maxval = 12   , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
@@ -145,7 +144,7 @@ if (na(inFund) and na(inToChange) or na(inToChange_lastBack)) and isAuto and inT
 if (na(inFund) and na(inToChange) or na(inToChange_lastBack)) and (not isAuto) and inTradingTime
     inFund              := InAllFund
     inToChange          := InAllToChange
-    inToChange_lastBack := inToChange
+    inToChange_lastBack := InToChange_lastBack
 
 varip float virtual_position_symbol_1 = na
 varip float virtual_position_symbol_2 = na
@@ -347,14 +346,14 @@ if isAuto and inTradingTime and (toBackToChange or toAllocate or toBalance)
                                      'symbol_2: ' + str.tostring(proportion_symbol_2 * 100, '0.00') + '%'       + '\n' + 
                                      'symbol_3: ' + str.tostring(proportion_symbol_3 * 100, '0.00') + '%'       + '\n' + '\n'
 
-color color_bluee   = color.blue
-color color_yelow   = color.yellow
-color color_green   = color.green
-color color_reddd   = color.red
+const color color_bluee   = color.blue
+const color color_yelow   = color.yellow
+const color color_green   = color.green
+const color color_reddd   = color.red
 
-color color_symbol_1 = color_bluee
-color color_symbol_2 = color_yelow
-color color_symbol_3 = color_green
+const color color_symbol_1 = color_bluee
+const color color_symbol_2 = color_yelow
+const color color_symbol_3 = color_green
 
 // total value multiple
 float tvm_value = allValue / inFund
@@ -371,21 +370,21 @@ color color_toChangeMul = color_bluee
 color_toChangeMul := toChangeMul > backToChangeMul ? color_green : color_toChangeMul
 color_toChangeMul := toChangeMul < 1               ? color_reddd : color_toChangeMul
 
-plot(proportion_symbol_1 * 100 , "proportion_symbol_1", color_symbol_1 , format = format.percent, style = plot.style_stepline , display = display.none)
-plot(proportion_symbol_2 * 100 , "proportion_symbol_2", color_symbol_2 , format = format.percent, style = plot.style_stepline , display = display.none)
-plot(proportion_symbol_3 * 100 , "proportion_symbol_3", color_symbol_3 , format = format.percent, style = plot.style_stepline , display = display.none)
+plot(proportion_symbol_1 * 100 , "ppn_1", color_symbol_1 , format = format.percent, style = plot.style_stepline , display = display.none)
+plot(proportion_symbol_2 * 100 , "ppn_2", color_symbol_2 , format = format.percent, style = plot.style_stepline , display = display.none)
+plot(proportion_symbol_3 * 100 , "ppn_3", color_symbol_3 , format = format.percent, style = plot.style_stepline , display = display.none)
 
-plot(virtual_proportion_symbol_1 * 100 , "virtual_proportion_symbol_1" , color_symbol_1 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
-plot(virtual_proportion_symbol_2 * 100 , "virtual_proportion_symbol_2" , color_symbol_2 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
-plot(virtual_proportion_symbol_3 * 100 , "virtual_proportion_symbol_3" , color_symbol_3 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
+plot(virtual_proportion_symbol_1 * 100 , "vppn_1", color_symbol_1 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
+plot(virtual_proportion_symbol_2 * 100 , "vppn_2", color_symbol_2 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
+plot(virtual_proportion_symbol_3 * 100 , "vppn_3", color_symbol_3 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
 
-plot(tvm_value   , "tvm_value"   , color_tvmValue   , display = display.none)
-plot(tvm_toChange, "tvm_toChange", color_tvmToChange, display = display.none)
+plot(tvm_value   , "tvm_v", color_tvmValue   , display = display.none)
+plot(tvm_toChange, "tvm_c", color_tvmToChange, display = display.none)
 
-plot(toChangeMul, 'toChangeMul', color_toChangeMul, display = display.none)
+plot(toChangeMul, 'tcm', color_toChangeMul, display = display.none)
 
-plot(upLimit * 100, 'upLimit', color_green , format = format.percent , display = display.none)
-plot(dnLimit * 100, 'dnLimit', color_reddd , format = format.percent , display = display.none)
+plot(upLimit * 100, 'upLmt', color_green , format = format.percent , display = display.none)
+plot(dnLimit * 100, 'dnLmt', color_reddd , format = format.percent , display = display.none)
 
 varip float rcd_proportion_symbol_1 = na
 varip float rcd_proportion_symbol_2 = na
