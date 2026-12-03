@@ -406,12 +406,12 @@ BigProportionChangeAlert(float value, float rcd_value, string symbol_name, float
         bigChangeMessage    += symbol_name + ' 持仓价值占比变化: ' + str.tostring(rcd_value * 100, '0.00') + '%' + ' -> ' + str.tostring(value * 100, '0.00') + '%'
     [thereBigChange, bigChangeMessage]
 
-[thereBigChange_1 , bigChangeMessage_1 ] = BigProportionChangeAlert(proportion_symbol_1        , rcd_proportion_symbol_1        , 'symbol_1'        )
-[thereBigChange_2 , bigChangeMessage_2 ] = BigProportionChangeAlert(proportion_symbol_2        , rcd_proportion_symbol_2        , 'symbol_2'        )
-[thereBigChange_3 , bigChangeMessage_3 ] = BigProportionChangeAlert(proportion_symbol_3        , rcd_proportion_symbol_3        , 'symbol_3'        )
-[thereBigChange_v1, bigChangeMessage_v1] = BigProportionChangeAlert(virtual_proportion_symbol_1, rcd_virtual_proportion_symbol_1, 'virtual_symbol_1')
-[thereBigChange_v2, bigChangeMessage_v2] = BigProportionChangeAlert(virtual_proportion_symbol_2, rcd_virtual_proportion_symbol_2, 'virtual_symbol_2')
-[thereBigChange_v3, bigChangeMessage_v3] = BigProportionChangeAlert(virtual_proportion_symbol_3, rcd_virtual_proportion_symbol_3, 'virtual_symbol_3')
+[thereBigChange_1 , bigChangeMessage_1 ] = BigProportionChangeAlert(proportion_symbol_1        , rcd_proportion_symbol_1        , 'symbol_1'         , 0.01)
+[thereBigChange_2 , bigChangeMessage_2 ] = BigProportionChangeAlert(proportion_symbol_2        , rcd_proportion_symbol_2        , 'symbol_2'         , 0.01)
+[thereBigChange_3 , bigChangeMessage_3 ] = BigProportionChangeAlert(proportion_symbol_3        , rcd_proportion_symbol_3        , 'symbol_3'         , 0.01)
+[thereBigChange_v1, bigChangeMessage_v1] = BigProportionChangeAlert(virtual_proportion_symbol_1, rcd_virtual_proportion_symbol_1, 'virtual_symbol_1' , 0.01)
+[thereBigChange_v2, bigChangeMessage_v2] = BigProportionChangeAlert(virtual_proportion_symbol_2, rcd_virtual_proportion_symbol_2, 'virtual_symbol_2' , 0.01)
+[thereBigChange_v3, bigChangeMessage_v3] = BigProportionChangeAlert(virtual_proportion_symbol_3, rcd_virtual_proportion_symbol_3, 'virtual_symbol_3' , 0.01)
 
 bool thereBigChange = false
 if canAlert and thereBigChange_1
