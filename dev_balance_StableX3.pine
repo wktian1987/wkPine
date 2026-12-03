@@ -100,7 +100,11 @@ bool inToAllocateTime   = operateTime > toAllocateFromTime and operateTime < tra
 bool    thereAlert      = false
 string  newAlertMessage = ''
 const int mustAlertTimeInterval =  60 * 60 * 1000
-const int minAlertsInterval     =  5  * 60 * 1000
+const int minAlertsInterval     =  1  * 60 * 1000
+
+varip int lastAlertTime = 0
+bool  mustAlert = operateTime - lastAlertTime > mustAlertTimeInterval
+bool  canAlert  = operateTime - lastAlertTime > minAlertsInterval
 
 float price_symbol_1 = symbol_1 == ticker.standard() ? close : request.security(symbol_1, timeframe.main_period, close, ignore_invalid_symbol=true)
 float price_symbol_2 = symbol_2 == ticker.standard() ? close : request.security(symbol_2, timeframe.main_period, close, ignore_invalid_symbol=true)
@@ -317,6 +321,7 @@ if toBackToChange or toAllocate or toBalance
     // new_virtual_position_symbol_3 := new_virtual_position_symbol_3 // already assigned above, no need to reassign
 
 if isAuto and inTradingTime and (toBackToChange or toAllocate or toBalance)
+    canAlert := true
     float eachSeatValue = eachTargetProportion * allValue
     seat_symbol_1               :=  new_seat_symbol_1
     seat_symbol_2               :=  new_seat_symbol_2
@@ -385,12 +390,67 @@ plot(toChangeMul, 'toChangeMul', color_toChangeMul, display = display.none)
 plot(upLimit * 100, 'upLimit', color_green , format = format.percent , display = display.none)
 plot(dnLimit * 100, 'dnLimit', color_reddd , format = format.percent , display = display.none)
 
-varip int lastAlertTime = 0
-bool  mustAlert = operateTime - lastAlertTime > mustAlertTimeInterval
+varip float rcd_proportion_symbol_1 = proportion_symbol_1
+varip float rcd_proportion_symbol_2 = proportion_symbol_2
+varip float rcd_proportion_symbol_3 = proportion_symbol_3
+varip float rcd_virtual_proportion_symbol_1 = virtual_proportion_symbol_1
+varip float rcd_virtual_proportion_symbol_2 = virtual_proportion_symbol_2
+varip float rcd_virtual_proportion_symbol_3 = virtual_proportion_symbol_3
+BigProportionChangeAlert(float value, float rcd_value, string symbol_name, float alertChangeLimit = 0.01) =>
+    bool    thereBigChange      = false
+    string  bigChangeMessage    = ''
+    float change = (value - rcd_value) / rcd_value
+    if math.abs(change) > alertChangeLimit
+        thereBigChange      := true
+        bigChangeMessage    += change > 0 ? '↑ ' : '↓ '
+        bigChangeMessage    += symbol_name + ' 持仓价值占比变化: ' + str.tostring(rcd_value * 100, '0.00') + '%' + ' -> ' + str.tostring(value * 100, '0.00') + '%'
+    [thereBigChange, bigChangeMessage]
+
+[thereBigChange_1 , bigChangeMessage_1 ] = BigProportionChangeAlert(proportion_symbol_1        , rcd_proportion_symbol_1        , 'symbol_1'        )
+[thereBigChange_2 , bigChangeMessage_2 ] = BigProportionChangeAlert(proportion_symbol_2        , rcd_proportion_symbol_2        , 'symbol_2'        )
+[thereBigChange_3 , bigChangeMessage_3 ] = BigProportionChangeAlert(proportion_symbol_3        , rcd_proportion_symbol_3        , 'symbol_3'        )
+[thereBigChange_v1, bigChangeMessage_v1] = BigProportionChangeAlert(virtual_proportion_symbol_1, rcd_virtual_proportion_symbol_1, 'virtual_symbol_1')
+[thereBigChange_v2, bigChangeMessage_v2] = BigProportionChangeAlert(virtual_proportion_symbol_2, rcd_virtual_proportion_symbol_2, 'virtual_symbol_2')
+[thereBigChange_v3, bigChangeMessage_v3] = BigProportionChangeAlert(virtual_proportion_symbol_3, rcd_virtual_proportion_symbol_3, 'virtual_symbol_3')
+
+bool thereBigChange = false
+if canAlert and thereBigChange_1
+    thereBigChange := true
+    rcd_proportion_symbol_1 := proportion_symbol_1
+    thereAlert      :=  true
+    newAlertMessage += bigChangeMessage_1 + '\n'
+if canAlert and thereBigChange_2
+    thereBigChange := true
+    rcd_proportion_symbol_2 := proportion_symbol_2
+    thereAlert      :=  true
+    newAlertMessage += bigChangeMessage_2 + '\n'
+if canAlert and thereBigChange_3
+    thereBigChange := true
+    rcd_proportion_symbol_3 := proportion_symbol_3
+    thereAlert      :=  true
+    newAlertMessage += bigChangeMessage_3 + '\n'
+if canAlert and thereBigChange_v1
+    thereBigChange := true
+    rcd_virtual_proportion_symbol_1 := virtual_proportion_symbol_1
+    thereAlert      :=  true
+    newAlertMessage += bigChangeMessage_v1 + '\n'
+if canAlert and thereBigChange_v2
+    thereBigChange := true
+    rcd_virtual_proportion_symbol_2 := virtual_proportion_symbol_2
+    thereAlert      :=  true
+    newAlertMessage += bigChangeMessage_v2 + '\n'
+if canAlert and thereBigChange_v3
+    thereBigChange := true
+    rcd_virtual_proportion_symbol_3 := virtual_proportion_symbol_3
+    thereAlert      :=  true
+    newAlertMessage += bigChangeMessage_v3 + '\n'
+if canAlert and thereBigChange and thereAlert
+    newAlertMessage += '\n'
+
 if mustAlert and (not thereAlert)
     thereAlert := true
     newAlertMessage := 'mustAlert: ' + '\n\n'
-if barstate.isrealtime and (operateTime - lastAlertTime > minAlertsInterval) and (thereAlert or mustAlert)
+if barstate.isrealtime and canAlert and (thereAlert or mustAlert)
     lastAlertTime := operateTime
     newAlertMessage +=    
                          '当前持仓比例: '                                                                 + '\n' + 
@@ -409,10 +469,10 @@ if barstate.isrealtime and (operateTime - lastAlertTime > minAlertsInterval) and
                          (not CalculateLimitByEachChange ? 'defaultLimitChg: '            + str.tostring(defaultLimitChg            * 100, '0.0') + '%' + '\n' : '') +
                          'uplimit: ' + str.tostring(upLimit * 100, '0.00') + '%' + '\n' +
                          'dnlimit: ' + str.tostring(dnLimit * 100, '0.00') + '%' + '\n' + 
-                         'symbol_toChange: ' + symbol_toChange + ' ; ' + 'backToChangeMul: ' + str.tostring(backToChangeMul) + '\n' + 
-                         'symbol_1: ' + symbol_1 + '\n' +
-                         'symbol_2: ' + symbol_2 + '\n' +
-                         'symbol_3: ' + symbol_3 + '\n' +
+                         'toChangeMul: ' + str.tostring(toChangeMul) + ' ; ' + 'symbol_toChange: ' + symbol_toChange + ' ; ' + 'backToChangeMul: ' + str.tostring(backToChangeMul) + '\n' + 
+                         'symbol_1: ' + symbol_1 + '\t' + ' ; ' + 'price: ' + str.tostring(price_symbol_1) + '\n' +
+                         'symbol_2: ' + symbol_2 + '\t' + ' ; ' + 'price: ' + str.tostring(price_symbol_2) + '\n' +
+                         'symbol_3: ' + symbol_3 + '\t' + ' ; ' + 'price: ' + str.tostring(price_symbol_3) + '\n' +
                          '当前时间: ' + str.format_time(operateTime, timezone = "UTC+8") + '\n' +
                          '当前交易时段: ' + tradeFromTimeString + ' -> ' + tradeToTimeString + '\n' +
                          '当前配置时段: ' + toAllocateFromTimeString + ' -> ' + '\n'
