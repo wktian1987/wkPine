@@ -15,9 +15,9 @@ int   Initial_seat_symbol_1 = input.int(3 , "seat" , minval = 0, group = "symbol
 int   Initial_seat_symbol_2 = input.int(0 , "seat" , minval = 0, group = "symbol_2 initial" , display = display.none)
 int   Initial_seat_symbol_3 = input.int(0 , "seat" , minval = 0, group = "symbol_3 initial" , display = display.none)
 
-float Initial_position_symbol_1 = input.float(1 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
-float Initial_position_symbol_2 = input.float(0 , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
-float Initial_position_symbol_3 = input.float(0 , "position" , minval = 0 , group = "symbol_3 initial" , display = display.none)
+float Initial_position_symbol_1 = input.float(0.5 , "position" , minval = 0 , group = "symbol_1 initial" , display = display.none)
+float Initial_position_symbol_2 = input.float(0   , "position" , minval = 0 , group = "symbol_2 initial" , display = display.none)
+float Initial_position_symbol_3 = input.float(0   , "position" , minval = 0 , group = "symbol_3 initial" , display = display.none)
 
 string IsAuto = input.string("NO", options = ["YES", "NO"], group = "others", display = display.none)
 bool isAuto = IsAuto == "YES"
@@ -60,13 +60,6 @@ int ToAllocateFromM       = input.int   (0    , "M" , minval = 0    , maxval = 5
 int ToAllocateFromUTC     = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "toAllocateFromT"   , group = "toAllocate_trace" , display = display.none    )
 int toAllocateFromTime           = timestamp("UTC+" + str.tostring(ToAllocateFromUTC), ToAllocateFromYear, ToAllocateFromMonth, ToAllocateFromDay, ToAllocateFromH, ToAllocateFromM, 0)
 string toAllocateFromTimeString  = str.format_time(toAllocateFromTime, timezone = "UTC+8")
-
-EasyEMA(float val, int overBarN) =>
-    var easyEMA = val
-    float alpha = 2.0 / (overBarN + 1)
-    if true
-        easyEMA := val * alpha + easyEMA * (1-alpha)
-    easyEMA
 
 Get_UpDnLimit(simple bool toCalculate, simple float calPct, simple float defaultLimitChg, simple int allSeats) =>
     float EachTargetProportion = 1 / allSeats
@@ -113,9 +106,6 @@ bool  canAlert  = operateTime - lastAlertTime > minAlertsInterval
 float price_symbol_1 = symbol_1 == ticker.standard() ? close : request.security(symbol_1, timeframe.main_period, close, ignore_invalid_symbol=true)
 float price_symbol_2 = symbol_2 == ticker.standard() ? close : request.security(symbol_2, timeframe.main_period, close, ignore_invalid_symbol=true)
 float price_symbol_3 = symbol_3 == ticker.standard() ? close : request.security(symbol_3, timeframe.main_period, close, ignore_invalid_symbol=true)
-float ema1Day_price_symbol_1 = EasyEMA(price_symbol_1, oneDayBars)
-float ema1Day_price_symbol_2 = EasyEMA(price_symbol_2, oneDayBars)
-float ema1Day_price_symbol_3 = EasyEMA(price_symbol_3, oneDayBars)
 
 float price_symbol_toChange = na
 price_symbol_toChange := symbol_toChange == symbol_1 and na(price_symbol_toChange) ? price_symbol_1 : price_symbol_toChange
@@ -160,51 +150,51 @@ if (na(inFund) and na(inToChange) or na(inToChange_lastBack)) and (not isAuto) a
 varip float virtual_position_symbol_1 = na
 varip float virtual_position_symbol_2 = na
 varip float virtual_position_symbol_3 = na
-float virtual_value_symbol_1 = virtual_position_symbol_1 * ema1Day_price_symbol_1
-float virtual_value_symbol_2 = virtual_position_symbol_2 * ema1Day_price_symbol_2
-float virtual_value_symbol_3 = virtual_position_symbol_3 * ema1Day_price_symbol_3
+float virtual_value_symbol_1 = virtual_position_symbol_1 * price_symbol_1
+float virtual_value_symbol_2 = virtual_position_symbol_2 * price_symbol_2
+float virtual_value_symbol_3 = virtual_position_symbol_3 * price_symbol_3
 float virtual_proportion_symbol_1 = virtual_value_symbol_1 / allValue
 float virtual_proportion_symbol_2 = virtual_value_symbol_2 / allValue
 float virtual_proportion_symbol_3 = virtual_value_symbol_3 / allValue
 
 bool thereVirtualPositionChange = false
 if inToAllocateTime and (seat_symbol_1 == 0) and na(virtual_position_symbol_1)
-    virtual_position_symbol_1   :=  eachTargetProportion * allValue / ema1Day_price_symbol_1
+    virtual_position_symbol_1   :=  eachTargetProportion * allValue / price_symbol_1
     virtual_value_symbol_1      :=  eachTargetProportion * allValue
     virtual_proportion_symbol_1 :=  eachTargetProportion
     thereAlert      := true
     newAlertMessage += 'symbol_1 未持仓, 进入虚拟仓时段, 设置虚拟持仓' + '\n'
     thereVirtualPositionChange := true
 if inToAllocateTime and (seat_symbol_2 == 0) and na(virtual_position_symbol_2)
-    virtual_position_symbol_2   :=  eachTargetProportion * allValue / ema1Day_price_symbol_2
+    virtual_position_symbol_2   :=  eachTargetProportion * allValue / price_symbol_2
     virtual_value_symbol_2      :=  eachTargetProportion * allValue
     virtual_proportion_symbol_2 :=  eachTargetProportion
     thereAlert      := true
     newAlertMessage += 'symbol_2 未持仓, 进入虚拟仓时段, 设置虚拟持仓' + '\n'
     thereVirtualPositionChange := true
 if inToAllocateTime and (seat_symbol_3 == 0) and na(virtual_position_symbol_3)
-    virtual_position_symbol_3   :=  eachTargetProportion * allValue / ema1Day_price_symbol_3
+    virtual_position_symbol_3   :=  eachTargetProportion * allValue / price_symbol_3
     virtual_value_symbol_3      :=  eachTargetProportion * allValue
     virtual_proportion_symbol_3 :=  eachTargetProportion
     thereAlert      := true
     newAlertMessage += 'symbol_3 未持仓, 进入虚拟仓时段, 设置虚拟持仓' + '\n'
     thereVirtualPositionChange := true
 if inToAllocateTime and (virtual_proportion_symbol_1 > upLimit)
-    virtual_position_symbol_1   :=  eachTargetProportion * allValue / ema1Day_price_symbol_1
+    virtual_position_symbol_1   :=  eachTargetProportion * allValue / price_symbol_1
     virtual_value_symbol_1      :=  eachTargetProportion * allValue
     virtual_proportion_symbol_1 :=  eachTargetProportion
     thereAlert      := true
     newAlertMessage += 'symbol_1 虚拟持仓比例上穿上限, 调整虚拟持仓, 降低仓位' + '\n'
     thereVirtualPositionChange := true
 if inToAllocateTime and (virtual_proportion_symbol_2 > upLimit)
-    virtual_position_symbol_2   :=  eachTargetProportion * allValue / ema1Day_price_symbol_2
+    virtual_position_symbol_2   :=  eachTargetProportion * allValue / price_symbol_2
     virtual_value_symbol_2      :=  eachTargetProportion * allValue
     virtual_proportion_symbol_2 :=  eachTargetProportion
     thereAlert      := true
     newAlertMessage += 'symbol_2 虚拟持仓比例上穿上限, 调整虚拟持仓, 降低仓位' + '\n'
     thereVirtualPositionChange := true
 if inToAllocateTime and (virtual_proportion_symbol_3 > upLimit)
-    virtual_position_symbol_3   :=  eachTargetProportion * allValue / ema1Day_price_symbol_3
+    virtual_position_symbol_3   :=  eachTargetProportion * allValue / price_symbol_3
     virtual_value_symbol_3      :=  eachTargetProportion * allValue
     virtual_proportion_symbol_3 :=  eachTargetProportion
     thereAlert      := true
@@ -238,9 +228,9 @@ if inTradingTime and ToBackToChange
     new_seat_symbol_1               :=  symbol_toChange == symbol_1 ? allSeats : 0
     new_seat_symbol_2               :=  symbol_toChange == symbol_2 ? allSeats : 0
     new_seat_symbol_3               :=  symbol_toChange == symbol_3 ? allSeats : 0
-    new_virtual_position_symbol_1   :=  symbol_toChange == symbol_1 ? na : eachTargetProportion * allValue / ema1Day_price_symbol_1
-    new_virtual_position_symbol_2   :=  symbol_toChange == symbol_2 ? na : eachTargetProportion * allValue / ema1Day_price_symbol_2
-    new_virtual_position_symbol_3   :=  symbol_toChange == symbol_3 ? na : eachTargetProportion * allValue / ema1Day_price_symbol_3
+    new_virtual_position_symbol_1   :=  symbol_toChange == symbol_1 ? na : eachTargetProportion * allValue / price_symbol_1
+    new_virtual_position_symbol_2   :=  symbol_toChange == symbol_2 ? na : eachTargetProportion * allValue / price_symbol_2
+    new_virtual_position_symbol_3   :=  symbol_toChange == symbol_3 ? na : eachTargetProportion * allValue / price_symbol_3
     toBackToChange      :=  true
     thereAlert          :=  true
     newAlertMessage     +=  'toBackToChange: \n' + '总仓位symbol_toChange价值价上穿backToChangeMul, 准备换仓' + '\n'
@@ -344,9 +334,9 @@ if isAuto and inTradingTime and (toBackToChange or toAllocate or toBalance)
     virtual_position_symbol_1   :=  new_virtual_position_symbol_1
     virtual_position_symbol_2   :=  new_virtual_position_symbol_2
     virtual_position_symbol_3   :=  new_virtual_position_symbol_3
-    virtual_value_symbol_1      :=  virtual_position_symbol_1 * ema1Day_price_symbol_1
-    virtual_value_symbol_2      :=  virtual_position_symbol_2 * ema1Day_price_symbol_2
-    virtual_value_symbol_3      :=  virtual_position_symbol_3 * ema1Day_price_symbol_3
+    virtual_value_symbol_1      :=  virtual_position_symbol_1 * price_symbol_1
+    virtual_value_symbol_2      :=  virtual_position_symbol_2 * price_symbol_2
+    virtual_value_symbol_3      :=  virtual_position_symbol_3 * price_symbol_3
     virtual_proportion_symbol_1 :=  virtual_value_symbol_1 / allValue
     virtual_proportion_symbol_2 :=  virtual_value_symbol_2 / allValue
     virtual_proportion_symbol_3 :=  virtual_value_symbol_3 / allValue
