@@ -352,12 +352,13 @@ if isAuto and inTradingTime and (toBackToChange or toAllocate or toBalance)
                                      'symbol_3: ' + str.tostring(proportion_symbol_3 * 100, '0.00') + '%'       + '\n' + '\n'
 
 color color_bluee   = color.blue
+color color_yelow   = color.yellow
 color color_green   = color.green
 color color_reddd   = color.red
 
-color color_symbol_1 = color.rgb(24, 59, 88)
-color color_symbol_2 = color.rgb(77, 71, 24)
-color color_symbol_3 = color.rgb(18, 46, 19)
+color color_symbol_1 = color_bluee
+color color_symbol_2 = color_yelow
+color color_symbol_3 = color_green
 
 // total value multiple
 float tvm_value = allValue / inFund
