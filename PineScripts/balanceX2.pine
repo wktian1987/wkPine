@@ -382,10 +382,11 @@ if barstate.isrealtime and canAlert and (thereAlert or mustAlert)
                          (not toCalculateLimitByEachChange ? 'defaultLimitChg: '            + str.tostring(defaultLimitChg            * 100, '0.0') + '%' + '\n' : '') +
                          'uplimit: ' + str.tostring(upLimit * 100, '0.00') + '%' + '\n' +
                          'dnlimit: ' + str.tostring(dnLimit * 100, '0.00') + '%' + '\n' + 
-                         'toChangeMul: ' + str.tostring(toChangeMul, '0.00') + (toChangeMul > 1 ? ' > 1 已触发' : ' < 1 未触发') + ' ; ' + 
-                         'symbol_toChange: ' + symbol_toChange + ' ; ' + 'backToChangeMul: ' + str.tostring(backToChangeMul) + '\n' + 
-                         'symbol_1: ' + symbol_1 + '\t' + ' ; ' + 'price: ' + str.tostring(price_symbol_1) + '\n' +
-                         'symbol_2: ' + symbol_2 + '\t' + ' ; ' + 'price: ' + str.tostring(price_symbol_2) + '\n' +
+                         'symbol_toChange: ' + symbol_toChange + ' ; ' +
+                         'toChangeTarget: ' + str.tostring(toChangeTarget) + ' ; ' +
+                         'toChangeMul: ' + str.tostring(toChangeMul, '0.00') + (toChangeMul > 1 ? ' > 1 已触发' : ' < 1 未触发') + '\n' + 
+                         'symbol_1: ' + symbol_1 + ' ; ' + str.tostring(price_symbol_1) + '\n' +
+                         'symbol_2: ' + symbol_2 + ' ; ' + str.tostring(price_symbol_2) + '\n' +
                          '当前时间: ' + str.format_time(operateTime, timezone = "UTC+8") + '\n' +
                          '当前交易时段: ' + tradeFromTimeString + ' -> ' + tradeToTimeString + '\n' +
                          '当前配置时段: ' + toAllocateFromTimeString + ' -> ' + '\n'
