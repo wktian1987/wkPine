@@ -20,18 +20,17 @@ float Initial_position_symbol_3 = input.float(0   , "position" , minval = 0 , gr
 string IsAuto = input.string("NO", options = ["YES", "NO"], group = "others", display = display.none)
 bool isAuto = IsAuto == "YES"
 
-string Symbol_3_byMain = input.string('bySpecified' , options = ['YES', 'bySpecified'], group = 'others' ,display = display.none)
+float InAllFund             = input.float(30000 , minval = 1000  , group = 'others' , display=display.none, active = not isAuto)
+float InAllToChange         = input.float(0.5   , minval = 0.01  , group = 'others' , display=display.none, active = not isAuto)
+float ToChangeTarget        = input.float(0.75  , minval = 0.01  , group = 'others' , display=display.none, active = not isAuto)
+float  backToChangeMul = input.float(1.5, minval = 1.1 , group = 'others', display=display.none, active = isAuto)
 string Symbol_toChange = input.string("symbol_1",  options = ["symbol_1", "symbol_2", "symbol_3"], group = "others", display = display.none)
-float  backToChangeMul = input.float(1.5, minval = 1.1 , group = 'others', display=display.none)
+string Symbol_3_byMain = input.string('bySpecified' , options = ['YES', 'bySpecified'], group = 'others' ,display = display.none)
 
 string CalculateLimitByEachChange = input.string("YES", options = ["YES", "NO"], group = "others", display = display.none)
 bool toCalculateLimitByEachChange = CalculateLimitByEachChange == "YES"
 float calculateLimitByEachChange = 0.01 * input.float(10, 'calculateLimitByEachChange(%)', minval = 5 , group = "others" , display = display.none, active = toCalculateLimitByEachChange)
 float defaultLimitChg = 0.01 * input.float(2, 'defaultLimitChg(%)', minval = 0 , group = "others" , display = display.none, active = not toCalculateLimitByEachChange)
-
-float InAllFund             = input.float(30000 , minval = 1000  , group = 'others' , display=display.none, active = not isAuto)
-float InAllToChange         = input.float(0.5   , minval = 0.01  , group = 'others' , display=display.none, active = not isAuto)
-float InToChange_lastBack   = input.float(0.5   , minval = 0.01  , group = 'others' , display=display.none, active = not isAuto)
 
 int TradeFromYear    = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
 int TradeFromMonth   = input.int   (12   , "M" , minval = 1    , maxval = 12   , inline = "tradeFrom"    , group = "traceFrom" , display = display.none    )
@@ -130,17 +129,17 @@ float proportion_symbol_3 = value_symbol_3 / allValue
 
 varip float inFund              = na
 varip float inToChange          = na
-varip float inToChange_lastBack = na
-if (na(inFund) and na(inToChange) or na(inToChange_lastBack)) and isAuto and inTradingTime
+varip float toChangeTarget      = na
+if (na(inFund) and na(inToChange) or na(toChangeTarget)) and isAuto and inTradingTime
     inFund              := allValue
     inToChange          := allToChange
-    inToChange_lastBack := inToChange
+    toChangeTarget      := inToChange * backToChangeMul
     if inFund < 1000
         runtime.error("inFund must be bigger than 1000")   
-if (na(inFund) and na(inToChange) or na(inToChange_lastBack)) and (not isAuto) and inTradingTime
+if (na(inFund) and na(inToChange) or na(toChangeTarget)) and (not isAuto) and inTradingTime
     inFund              := InAllFund
     inToChange          := InAllToChange
-    inToChange_lastBack := InToChange_lastBack
+    toChangeTarget      := ToChangeTarget
 
 varip float virtual_position_symbol_1 = na
 varip float virtual_position_symbol_2 = na
@@ -210,13 +209,13 @@ float new_virtual_position_symbol_1 = virtual_position_symbol_1
 float new_virtual_position_symbol_2 = virtual_position_symbol_2
 float new_virtual_position_symbol_3 = virtual_position_symbol_3
 
-float new_inToChange_lastBack = inToChange_lastBack
+float new_toChangeTarget        = toChangeTarget
 
-float toChangeMul    = allToChange / inToChange_lastBack
-bool  ToBackToChange = toChangeMul > backToChangeMul
+float toChangeMul    = allToChange / toChangeTarget
+bool  ToBackToChange = toChangeMul > 1
 bool  toBackToChange = false
 if inTradingTime and ToBackToChange
-    new_inToChange_lastBack         :=  allToChange
+    new_toChangeTarget              :=  isAuto ? allToChange * backToChangeMul : toChangeTarget
     new_seat_symbol_1               :=  symbol_toChange == symbol_1 ? allSeats : 0
     new_seat_symbol_2               :=  symbol_toChange == symbol_2 ? allSeats : 0
     new_seat_symbol_3               :=  symbol_toChange == symbol_3 ? allSeats : 0
@@ -329,12 +328,13 @@ if isAuto and inTradingTime and (toBackToChange or toAllocate or toBalance)
     virtual_proportion_symbol_1 :=  virtual_value_symbol_1 / allValue
     virtual_proportion_symbol_2 :=  virtual_value_symbol_2 / allValue
     virtual_proportion_symbol_3 :=  virtual_value_symbol_3 / allValue
-    inToChange_lastBack         :=  new_inToChange_lastBack
+    toChangeTarget              :=  new_toChangeTarget
     thereAlert                  :=  true
     newAlertMessage             :=   '已设置自动调仓, 当前持仓已调整： '                                           + '\n' + 
                                      'symbol_1: ' + str.tostring(proportion_symbol_1 * 100, '0.00') + '%'       + '\n' + 
                                      'symbol_2: ' + str.tostring(proportion_symbol_2 * 100, '0.00') + '%'       + '\n' + 
-                                     'symbol_3: ' + str.tostring(proportion_symbol_3 * 100, '0.00') + '%'       + '\n' + '\n'
+                                     'symbol_3: ' + str.tostring(proportion_symbol_3 * 100, '0.00') + '%'       + '\n' + 
+                                     '\n'
 
 const color color_bluee   = color.blue
 const color color_yelow   = color.yellow
@@ -394,7 +394,6 @@ if na(rcd_virtual_proportion_symbol_2) and (not na(virtual_proportion_symbol_2))
     rcd_virtual_proportion_symbol_2 := virtual_proportion_symbol_2
 if na(rcd_virtual_proportion_symbol_3) and (not na(virtual_proportion_symbol_3))
     rcd_virtual_proportion_symbol_3 := virtual_proportion_symbol_3
-
 
 BigProportionChangeAlert(float value, float rcd_value, string symbol_name, float alertChangeLimit = 0.01) =>
     bool    thereBigChange      = false
@@ -471,7 +470,8 @@ if barstate.isrealtime and canAlert and (thereAlert or mustAlert)
                          (not toCalculateLimitByEachChange ? 'defaultLimitChg: '            + str.tostring(defaultLimitChg            * 100, '0.0') + '%' + '\n' : '') +
                          'uplimit: ' + str.tostring(upLimit * 100, '0.00') + '%' + '\n' +
                          'dnlimit: ' + str.tostring(dnLimit * 100, '0.00') + '%' + '\n' + 
-                         'toChangeMul: ' + str.tostring(toChangeMul) + ' ; ' + 'symbol_toChange: ' + symbol_toChange + ' ; ' + 'backToChangeMul: ' + str.tostring(backToChangeMul) + '\n' + 
+                         'toChangeMul: ' + str.tostring(toChangeMul, '0.00') + (toChangeMul > 1 ? ' > 1 已触发' : ' < 1 未触发') + ' ; ' + 
+                         'symbol_toChange: ' + symbol_toChange + ' ; ' + 'backToChangeMul: ' + str.tostring(backToChangeMul) + '\n' + 
                          'symbol_1: ' + symbol_1 + '\t' + ' ; ' + 'price: ' + str.tostring(price_symbol_1) + '\n' +
                          'symbol_2: ' + symbol_2 + '\t' + ' ; ' + 'price: ' + str.tostring(price_symbol_2) + '\n' +
                          'symbol_3: ' + symbol_3 + '\t' + ' ; ' + 'price: ' + str.tostring(price_symbol_3) + '\n' +
