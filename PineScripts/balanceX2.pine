@@ -294,8 +294,8 @@ color color_toChangeMul = color_bluee
 color_toChangeMul := toChangeMul > backToChangeMul ? color_green : color_toChangeMul
 color_toChangeMul := toChangeMul < 1               ? color_reddd : color_toChangeMul
 
-plot(inTradingTime ? proportion_symbol_1 * 100 : na , "p_1", color_symbol_1 , format = format.percent, style = plot.style_stepline , display = display.none)
-plot(inTradingTime ? proportion_symbol_2 * 100 : na , "p_2", color_symbol_2 , format = format.percent, style = plot.style_stepline , display = display.none)
+plot(inTradingTime ? proportion_symbol_1 * 100 / seat_symbol_1: na , "p_1", color_symbol_1 , format = format.percent, style = plot.style_stepline , display = display.none)
+plot(inTradingTime ? proportion_symbol_2 * 100 / seat_symbol_2: na , "p_2", color_symbol_2 , format = format.percent, style = plot.style_stepline , display = display.none)
 
 plot(virtual_proportion_symbol_1 * 100 , "vp_1", color_symbol_1 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
 plot(virtual_proportion_symbol_2 * 100 , "vp_2", color_symbol_2 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
