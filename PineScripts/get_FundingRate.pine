@@ -17,40 +17,44 @@ Get_FundingRate( int    fundingTimeInterval  =  8        ,
     // 当前交易所和当前标的
     string thisFrSymbol = syminfo.tickerid + "_FR"
     float frThis = request.security(thisFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
-    float frThisOpen = request.security(thisFrSymbol, timeframe.main_period, open, ignore_invalid_symbol = true)
     // 强制指定 交易所 的永续合约资金费率
     string alterEX          = AlterEX       == "NO" ? syminfo.prefix   : AlterEX
     string alterCurrency    = AlterCurrency == "NO" ? syminfo.currency : AlterCurrency
     string alterFrSymbol      = alterEX + ":" + syminfo.basecurrency + alterCurrency + ".P_FR"
     float frAlter = request.security(alterFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
-    float frAlterOpen = request.security(alterFrSymbol, timeframe.main_period, open, ignore_invalid_symbol = true)
     float fundingRate = na(frThis) and (IfNoThenAlter == "YES") ? frAlter : frThis
 
     var float real_frThis       = na
     var float real_frAlter      = na
     var float real_fundingRate  = na
-    int utcHour = hour(time, 'UTC')
+    var array<float> frArray = array.new<float>()
+    int utcHour = hour(time_close+1, 'UTC')
     bool isReal_utcHour = utcHour % fundingTimeInterval == 0
-    var int lastReal_utcHour = -1
-    if isReal_utcHour and (lastReal_utcHour != utcHour)
-        lastReal_utcHour  :=  utcHour
-        real_frThis       :=  frThisOpen 
-        real_frAlter      :=  frAlterOpen 
+    var int lastRealFRtime = -1
+    if isReal_utcHour and barstate.isconfirmed and (utcHour != lastRealFRtime)
+        lastRealFRtime    :=  utcHour
+        real_frThis       :=  frThis
+        real_frAlter      :=  frAlter
         real_fundingRate  :=  na(real_frThis) and (IfNoThenAlter == "YES") ? real_frAlter : real_frThis
-    [fundingRate, frThis, frAlter, real_fundingRate, real_frThis, real_frAlter, alterFrSymbol]
+        array.push(frArray, nz(real_fundingRate, 0))
+        if array.size(frArray) >  365 * 24 / fundingTimeInterval
+            array.remove(frArray, 0)
 
-[fundingRate, frThis, frAlter, real_fundingRate, real_frThis, real_frAlter, alterFrSymbol] = Get_FundingRate (fundingTimeInterval ,IfNoThenAlter, AlterEX, AlterCurrency)
+    float APR = array.sum(frArray)
+
+    [fundingRate, frThis, frAlter, real_fundingRate, real_frThis, real_frAlter, APR, alterFrSymbol]
+
+[fundingRate, frThis, frAlter, real_fundingRate, real_frThis, real_frAlter, APR, alterFrSymbol] = Get_FundingRate (fundingTimeInterval ,IfNoThenAlter, AlterEX, AlterCurrency)
 
 
-int utcHour  = hour(timenow, 'UTC+8')
-plot(utcHour, 'utcHour', display = display.none)
+plot(APR * 100, "APR" , format = format.percent, display = display.none)
 
-plot(fundingRate      * 100 , "fr"              , fundingRate > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
-plot(frThis           * 100 , "frThis"          , frThis      > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
-plot(frAlter          * 100 , "frAlter"         , frAlter     > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
-plot(real_fundingRate * 100 , "real_fr"         , real_fundingRate > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
-plot(real_frThis      * 100 , "real_frThis"     , real_frThis      > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
-plot(real_frAlter     * 100 , "real_frAlter"    , real_frAlter     > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline)
+plot(fundingRate      * 100 , "fr"              , fundingRate      > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
+plot(frThis           * 100 , "frThis"          , frThis           > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
+plot(frAlter          * 100 , "frAlter"         , frAlter          > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
+plot(real_fundingRate * 100 , "real_fr"         , real_fundingRate > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
+plot(real_frThis      * 100 , "real_frThis"     , real_frThis      > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
+plot(real_frAlter     * 100 , "real_frAlter"    , real_frAlter     > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
 
 hline(0, '0')
 
@@ -62,9 +66,15 @@ simple string SYMINFO =  "syminfo: "                                + '\n' +
                          "basecurrency: "   + syminfo.basecurrency  + '\n' +
                          "currency: "       + syminfo.currency      + '\n\n'
 
-if barstate.isrealtime and barstate.isconfirmed
+varip lastAlertTime = 0
+const int minAlertInterval = 60000
+if barstate.isrealtime and (timenow - lastAlertTime > minAlertInterval)
+    lastAlertTime := timenow
     string alertMessage = SYMINFO + 
-                          "frThis: " + str.tostring(frThis*100) + '%' + '\n\n' +
-                          "alterFrSymbol:" + alterFrSymbol + ' ; ' + "frAlter: " + str.tostring(frAlter*100) + '%'
+                          "frThis: " + str.tostring(frThis*100) + '%' + '\n' +
+                          "APR: " + str.tostring(APR * 100) + '%' + '\n' + 
+                          "alterFrSymbol:" + alterFrSymbol + ' ; ' + "frAlter: " + str.tostring(frAlter*100) + '%' + '\n' +
+
+                          '\n'
     alert(alertMessage, alert.freq_all)
 
