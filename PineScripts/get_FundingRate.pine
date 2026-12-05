@@ -58,8 +58,14 @@ plot(real_frAlter     * 100 , "real_frAlter"    , real_frAlter     > 0 ?color.re
 
 hline(0, '0')
 
-
+// syminfo: 
+// tickerid: BINANCE:BTCUSDT.P
+// prefix: BINANCE
+// ticker: BTCUSDT.P
+// basecurrency: BTC
+// currency: USDT
 simple string SYMINFO =  "syminfo: "                                + '\n' +
+                         "ticker.standard(): " + ticker.standard()  + '\n' +
                          "tickerid: "       + syminfo.tickerid      + '\n' +
                          "prefix: "         + syminfo.prefix        + '\n' +
                          "ticker: "         + syminfo.ticker        + '\n' +
