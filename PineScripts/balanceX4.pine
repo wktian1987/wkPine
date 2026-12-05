@@ -438,6 +438,8 @@ plot(virtual_proportion_symbol_2 * 100 , "vp_2", color_symbol_2 , format = forma
 plot(virtual_proportion_symbol_3 * 100 , "vp_3", color_symbol_3 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
 plot(virtual_proportion_symbol_4 * 100 , "vp_4", color_symbol_4 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
 
+hline(eachTargetProportion * 100, 'mid', display = display.none)
+
 plot(tvm_value   , "tvm_v", color_tvmValue   , display = display.none)
 plot(tvm_toChange, "tvm_c", color_tvmToChange, display = display.none)
 

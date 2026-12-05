@@ -1,0 +1,53 @@
+//@version=6
+indicator("Fstring")
+
+// ——————————————————————————————————————————————————————————————————————————————————————
+// @function 动态精度格式化工具 (优化版)
+// 特性：1. 自动计算精度（1%相对精度） 2. 强制显示 +/- 符号 3. 预缓存模式提升性能 4. 稳健处理极小值
+// ——————————————————————————————————————————————————————————————————————————————————————
+// 1. 全局初始化格式化模板数组 (仅在脚本启动时执行一次)
+// const string[] f_patterns = array.from(
+//      "{0,number,0}",            // p_idx 0: 整数
+//      "{0,number,0.0}",          // p_idx 1: 1位小数
+//      "{0,number,0.00}",         // p_idx 2: 2位小数
+//      "{0,number,0.000}",        // p_idx 3: 3位小数
+//      "{0,number,0.0000}",       // p_idx 4: 4位小数
+//      "{0,number,0.00000}",      // p_idx 5: 5位小数
+//      "{0,number,0.000000}"      // p_idx 6: 6位小数
+//      )
+// 2. 核心格式化函数
+Fstring(float val, int decimalPlaces = -1, bool addPlus = false) =>
+    string[] f_patterns = array.from(
+         "{0,number,0}",            // p_idx 0: 整数
+         "{0,number,0.0}",          // p_idx 1: 1位小数
+         "{0,number,0.00}",         // p_idx 2: 2位小数
+         "{0,number,0.000}",        // p_idx 3: 3位小数
+         "{0,number,0.0000}",       // p_idx 4: 4位小数
+         "{0,number,0.00000}",      // p_idx 5: 5位小数
+         "{0,number,0.000000}"      // p_idx 6: 6位小数
+         )
+    string result = ""
+    float absVal = math.abs(val)
+    if na(val)
+        result := "NaN"
+    else if absVal == 0
+        // 显式处理 0，避免 math.log10 报错，并提供基础对齐格式
+        result := "+0"
+    else
+        // A. 计算精度索引：基于 1% 相对精度原则
+        // math.log10 获取数量级，2 - log10 得到保持 1% 所需的小数位
+        // 使用 math.min(6, ...) 确保索引不越界，且数值极小时输出 "0.000000"
+        int p_idx = decimalPlaces >= 0 ? decimalPlaces : int(math.max(0, math.min(6, math.ceil(2 - math.log10(absVal)))))
+        // B. 从预缓存数组中获取模板
+        string pattern = array.get(f_patterns, p_idx)
+        // C. 拼接符号并执行格式化
+        // 使用 absVal 格式化确保符号位由我们手动精确控制
+        string sign =   val < 0 ? "-" : ""
+        sign        :=  val > 0 and addPlus ? "+" : sign
+        result := sign + str.format(pattern, absVal)
+    result
+
+
+decimalPlaces = input.int(-1)   
+addPlus = input.bool(false)
+alert(Fstring(close, decimalPlaces, addPlus) , alert.freq_all)

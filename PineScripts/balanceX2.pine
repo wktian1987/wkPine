@@ -300,6 +300,8 @@ plot(inTradingTime ? proportion_symbol_2 * 100 / seat_symbol_2: na , "p_2", colo
 plot(virtual_proportion_symbol_1 * 100 , "vp_1", color_symbol_1 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
 plot(virtual_proportion_symbol_2 * 100 , "vp_2", color_symbol_2 , format = format.percent, linestyle = plot.linestyle_dotted , display = display.none)
 
+hline(eachTargetProportion * 100, 'mid', display = display.none)
+
 plot(tvm_value   , "tvm_v", color_tvmValue   , display = display.none)
 plot(tvm_toChange, "tvm_c", color_tvmToChange, display = display.none)
 
