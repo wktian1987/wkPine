@@ -11,8 +11,12 @@ Get_FundingRate( int    fundingTimeInterval  =  8        ,
                  string IfNoThenAlter        =  "NO"     ,
                  string AlterEX              =  "NO"     ,
                  string AlterCurrency        =  "NO"     ) =>
+    int fundingTimeInterval_seconds = fundingTimeInterval * 60 * 60
+    int timeframe_seconds           = timeframe.in_seconds()
     if not str.endswith(syminfo.tickerid, ".P")
         runtime.error("Get_FundingRate() error: not a Perp")
+    if timeframe_seconds > fundingTimeInterval_seconds or fundingTimeInterval_seconds % timeframe_seconds != 0
+        runtime.error("dont support this timeframe to get fundingRate")
     // 获取资金费率
     // 当前交易所和当前标的
     string thisFrSymbol = syminfo.tickerid + "_FR"
@@ -71,6 +75,7 @@ simple string SYMINFO =  "syminfo: "                                + '\n' +
                          "ticker: "         + syminfo.ticker        + '\n' +
                          "basecurrency: "   + syminfo.basecurrency  + '\n' +
                          "currency: "       + syminfo.currency      + '\n\n'
+
 
 varip lastAlertTime = 0
 const int minAlertInterval = 60000
