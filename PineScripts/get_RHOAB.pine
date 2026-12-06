@@ -1,0 +1,97 @@
+//@version=6
+indicator("RHOAB")
+
+string BaseAsset_symbol  =  input.symbol("CRYPTO:BTCUSD" , "BaseAsset_symbol " , group = "symbols", display = display.none)
+
+OverBarsN = input.int  (0, display = display.none , tooltip = "用于计算相对价格的bar数, <=0 表示使用天数计算"   )
+OverDaysN = input.float(7, display = display.none , active = OverBarsN <= 0                                 )
+GetBarNbyDays(simple float OverDaysN) =>
+    if OverDaysN <= 0
+        runtime.error("OverDaysN must be greater than 0")
+    simple int dayNtoSeconds        = math.ceil(OverDaysN * 24 * 60 * 60)
+    simple int thisTimeFrameSeconds = timeframe.in_seconds() 
+    simple int overBarsN = math.ceil(dayNtoSeconds/thisTimeFrameSeconds)
+    overBarsN
+simple int overBarsN = OverBarsN > 0 ? OverBarsN : GetBarNbyDays(OverDaysN)
+
+RHOAB(float openA, closeA, openB, closeB, simple int overBarsN) =>
+    float   retA        =  (closeA - openA) / openA
+    float   retB        =  (closeB - openB) / openB
+    bool    isAup       =  retA > 0
+    bool    isAdn       =  retA < 0
+    bool    isBup       =  retB > 0
+    bool    isBdn       =  retB < 0
+    float   retA_Aup    =  isAup  ?  retA  :  na
+    float   retA_Adn    =  isAdn  ?  retA  :  na
+    float   retB_Aup    =  isAup  ?  retB  :  na
+    float   retB_Adn    =  isAdn  ?  retB  :  na
+    float   retA_Bup    =  isBup  ?  retA  :  na
+    float   retA_Bdn    =  isBdn  ?  retA  :  na
+    float   retB_Bup    =  isBup  ?  retB  :  na
+    float   retB_Bdn    =  isBdn  ?  retB  :  na
+    float   rhoA2B      =  ta.correlation(    retB , retA     , overBarsN)
+    float   rhoAup2B    =  ta.correlation(retB_Aup , retA_Aup , overBarsN)
+    float   rhoAdn2B    =  ta.correlation(retB_Adn , retA_Adn , overBarsN)
+    float   rhoB2A      =  ta.correlation(retA     , retB     , overBarsN)
+    float   rhoBup2A    =  ta.correlation(retA_Bup , retB_Bup , overBarsN)
+    float   rhoBdn2A    =  ta.correlation(retA_Bdn , retB_Bdn , overBarsN)
+    float   stdA        =  ta.stdev(retA     , overBarsN)
+    float   stdB        =  ta.stdev(retB     , overBarsN)
+    float   stdA_Aup    =  ta.stdev(retA_Aup , overBarsN)
+    float   stdA_Adn    =  ta.stdev(retA_Adn , overBarsN)
+    float   stdB_Aup    =  ta.stdev(retB_Aup , overBarsN)
+    float   stdB_Adn    =  ta.stdev(retB_Adn , overBarsN)
+    float   stdB_Bup    =  ta.stdev(retB_Bup , overBarsN)
+    float   stdB_Bdn    =  ta.stdev(retB_Bdn , overBarsN)
+    float   stdA_Bup    =  ta.stdev(retA_Bup , overBarsN)
+    float   stdA_Bdn    =  ta.stdev(retA_Bdn , overBarsN)
+    float   A2B         =  rhoA2B   * (stdB     /  stdA      )
+    float   Aup2B       =  rhoAup2B * (stdB_Aup /  stdA_Aup  )
+    float   Adn2B       =  rhoAdn2B * (stdB_Adn /  stdA_Adn  )
+    float   B2A         =  rhoB2A   * (stdA     /  stdB      )
+    float   Bup2A       =  rhoBup2A * (stdA_Bup /  stdB_Bup  )
+    float   Bdn2A       =  rhoBdn2A * (stdA_Bdn /  stdB_Bdn  )
+    [rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A]
+
+[baseAsset_open, baseAsset_close] =  request.security(BaseAsset_symbol, timeframe.main_period, [open, close])
+
+[rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] = 
+ RHOAB(open, close, baseAsset_open, baseAsset_close, overBarsN)
+
+color color_green   = color.green
+color color_reddd   = color.red
+
+color color_rhoA2B      =  rhoA2B   > 0 ? color_green : color_reddd
+color color_rhoAup2B    =  rhoAup2B > 0 ? color_green : color_reddd
+color color_rhoAdn2B    =  rhoAdn2B > 0 ? color_green : color_reddd
+color color_rhoB2A      =  rhoB2A   > 0 ? color_green : color_reddd
+color color_rhoBup2A    =  rhoBup2A > 0 ? color_green : color_reddd
+color color_rhoBdn2A    =  rhoBdn2A > 0 ? color_green : color_reddd
+color color_A2B         =  A2B      > 0 ? color_green : color_reddd
+color color_Aup2B       =  Aup2B    > 0 ? color_green : color_reddd
+color color_Adn2B       =  Adn2B    > 0 ? color_green : color_reddd
+color color_B2A         =  B2A      > 0 ? color_green : color_reddd
+color color_Bup2A       =  Bup2A    > 0 ? color_green : color_reddd
+color color_Bdn2A       =  Bdn2A    > 0 ? color_green : color_reddd
+
+plot(rhoA2B      , 'rhoA2B'     , color_rhoA2B)
+plot(rhoAup2B    , 'rhoAup2B'   , color_rhoAup2B)
+plot(rhoAdn2B    , 'rhoAdn2B'   , color_rhoAdn2B)  
+plot(rhoB2A      , 'rhoB2A'     , color_rhoB2A)
+plot(rhoBup2A    , 'rhoBup2A'   , color_rhoBup2A)
+plot(rhoBdn2A    , 'rhoBdn2A'   , color_rhoBdn2A)
+plot(A2B      , 'A2B'      , color_A2B)
+plot(Aup2B    , 'Aup2B'    , color_Aup2B)
+plot(Adn2B    , 'Adn2B'    , color_Adn2B)
+plot(B2A      , 'B2A'      , color_B2A)
+plot(Bup2A    , 'Bup2A'    , color_Bup2A)
+plot(Bdn2A    , 'Bdn2A'    , color_Bdn2A)
+
+
+
+
+
+
+
+
+

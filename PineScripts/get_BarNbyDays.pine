@@ -1,0 +1,15 @@
+//@version = 6
+indicator("get_BarNbyDays.pine")
+
+OverBarsN = input.int  (0, display = display.none , tooltip = "用于计算相对价格的bar数, <=0 表示使用天数计算"   )
+OverDaysN = input.float(7, display = display.none , active = OverBarsN <= 0                                 )
+GetBarNbyDays(simple float OverDaysN) =>
+    if OverDaysN <= 0
+        runtime.error("OverDaysN must be greater than 0")
+    simple int dayNtoSeconds        = math.ceil(OverDaysN * 24 * 60 * 60)
+    simple int thisTimeFrameSeconds = timeframe.in_seconds() 
+    simple int overBarsN = math.ceil(dayNtoSeconds/thisTimeFrameSeconds)
+    overBarsN
+simple int overBarsN = OverBarsN > 0 ? OverBarsN : GetBarNbyDays(OverDaysN)
+
+plot(overBarsN, 'overBarsN')
