@@ -2,90 +2,27 @@
 
 indicator("FundingRate", precision = 3)
 
+import Victortian1987/wkFunctions/2 as wkFunc 
 string IfNoThenAlter       = input.string("NO" , options = ["NO", "YES"]                )
 string AlterEX             = input.string("NO" , options = ["NO","BINANCE", "OKX"]      )
 string AlterCurrency       = input.string("NO" , options = ["NO","USDT", "USDC", "USD"] )
 int    fundingTimeInterval = input.int(8, display = display.none)
 
-Get_FundingRate( int    fundingTimeInterval  =  8        ,
-                 string IfNoThenAlter        =  "NO"     ,
-                 string AlterEX              =  "NO"     ,
-                 string AlterCurrency        =  "NO"     ) =>
-    int fundingTimeInterval_seconds = fundingTimeInterval * 60 * 60
-    int timeframe_seconds           = timeframe.in_seconds()
-    if not str.endswith(syminfo.tickerid, ".P")
-        runtime.error("Get_FundingRate() error: not a Perp")
-    if timeframe_seconds > fundingTimeInterval_seconds or fundingTimeInterval_seconds % timeframe_seconds != 0
-        runtime.error("dont support this timeframe to get fundingRate")
-    // 获取资金费率
-    // 当前交易所和当前标的
-    string thisFrSymbol = syminfo.tickerid + "_FR"
-    float frThis = request.security(thisFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
-    // 强制指定 交易所 的永续合约资金费率
-    string alterEX          = AlterEX       == "NO" ? syminfo.prefix   : AlterEX
-    string alterCurrency    = AlterCurrency == "NO" ? syminfo.currency : AlterCurrency
-    string alterFrSymbol      = alterEX + ":" + syminfo.basecurrency + alterCurrency + ".P_FR"
-    float frAlter = request.security(alterFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
-    float fundingRate = na(frThis) and (IfNoThenAlter == "YES") ? frAlter : frThis
+[fr, frReal, APR] = wkFunc.Get_FundingRate(fundingTimeInterval)
 
-    var float real_frThis       = na
-    var float real_frAlter      = na
-    var float real_fundingRate  = na
-    var array<float> frArray = array.new<float>()
-    int utcHour = hour(time_close+1, 'UTC')
-    bool isReal_utcHour = utcHour % fundingTimeInterval == 0
-    var int lastRealFRtime = -1
-    if isReal_utcHour and barstate.isconfirmed and (utcHour != lastRealFRtime)
-        lastRealFRtime    :=  utcHour
-        real_frThis       :=  frThis
-        real_frAlter      :=  frAlter
-        real_fundingRate  :=  na(real_frThis) and (IfNoThenAlter == "YES") ? real_frAlter : real_frThis
-        array.push(frArray, nz(real_fundingRate, 0))
-        if array.size(frArray) >  365 * 24 / fundingTimeInterval
-            array.remove(frArray, 0)
+simple string alterEX          = AlterEX       == "NO" ? syminfo.prefix   : AlterEX
+simple string alterCurrency    = AlterCurrency == "NO" ? syminfo.currency : AlterCurrency
+simple string alterFrSymbol    = alterEX + ":" + syminfo.basecurrency + alterCurrency + ".P"
 
-    float APR = array.sum(frArray)
+[fr_alter, frReal_alter, APR_alter] = request.security(alterFrSymbol, timeframe.main_period, wkFunc.Get_FundingRate(fundingTimeInterval), ignore_invalid_symbol = true)
 
-    [fundingRate, frThis, frAlter, real_fundingRate, real_frThis, real_frAlter, APR, alterFrSymbol]
+bool ifNoThenAlter = IfNoThenAlter == "YES"
+fr      := ifNoThenAlter and na(fr) ? fr_alter      : fr
+frReal  := ifNoThenAlter and na(fr) ? frReal_alter  : frReal
+APR     := ifNoThenAlter and na(fr) ? APR_alter     : APR
 
-[fundingRate, frThis, frAlter, real_fundingRate, real_frThis, real_frAlter, APR, alterFrSymbol] = Get_FundingRate (fundingTimeInterval ,IfNoThenAlter, AlterEX, AlterCurrency)
-
-
-plot(APR * 100, "APR" , format = format.percent, display = display.none)
-
-plot(fundingRate      * 100 , "fr"              , fundingRate      > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
-plot(frThis           * 100 , "frThis"          , frThis           > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
-plot(frAlter          * 100 , "frAlter"         , frAlter          > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
-plot(real_fundingRate * 100 , "real_fr"         , real_fundingRate > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
-plot(real_frThis      * 100 , "real_frThis"     , real_frThis      > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
-plot(real_frAlter     * 100 , "real_frAlter"    , real_frAlter     > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none)
+plot(APR    * 100 , "APR"    , APR    > 0 ?color.red : color.green  , precision = 3 , format = format.percent , display = display.none)
+plot(fr     * 100 , "fr"     , fr     > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style=plot.style_stepline)
+plot(frReal * 100 , "frReal" , frReal > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style=plot.style_stepline, linewidth=4)
 
 hline(0, '0')
-
-// syminfo: 
-// tickerid: BINANCE:BTCUSDT.P
-// prefix: BINANCE
-// ticker: BTCUSDT.P
-// basecurrency: BTC
-// currency: USDT
-simple string SYMINFO =  "syminfo: "                                + '\n' +
-                         "ticker.standard(): " + ticker.standard()  + '\n' +
-                         "tickerid: "       + syminfo.tickerid      + '\n' +
-                         "prefix: "         + syminfo.prefix        + '\n' +
-                         "ticker: "         + syminfo.ticker        + '\n' +
-                         "basecurrency: "   + syminfo.basecurrency  + '\n' +
-                         "currency: "       + syminfo.currency      + '\n\n'
-
-
-varip lastAlertTime = 0
-const int minAlertInterval = 60000
-if barstate.isrealtime and (timenow - lastAlertTime > minAlertInterval)
-    lastAlertTime := timenow
-    string alertMessage = SYMINFO + 
-                          "frThis: " + str.tostring(frThis*100) + '%' + '\n' +
-                          "APR: " + str.tostring(APR * 100) + '%' + '\n' + 
-                          "alterFrSymbol:" + alterFrSymbol + ' ; ' + "frAlter: " + str.tostring(frAlter*100) + '%' + '\n' +
-
-                          '\n'
-    alert(alertMessage, alert.freq_all)
-

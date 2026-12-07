@@ -1,0 +1,63 @@
+//@version=6
+// @description - myFunctions
+library("wkFunctions", overlay = true)
+
+// string IfNoThenAlter       = input.string("NO" , options = ["NO", "YES"]                )
+// string AlterEX             = input.string("NO" , options = ["NO","BINANCE", "OKX"]      )
+// string AlterCurrency       = input.string("NO" , options = ["NO","USDT", "USDC", "USD"] )
+// int    fundingTimeInterval = input.int(8, display = display.none)
+// @function - get fundingRate
+// @param fundingTimeInterval - funding time interval in hour
+// @returns - [fr, frReal, APR] - fundingRate, fundingRateReal, annualizedRatePerYear
+export Get_FundingRate(simple int fundingTimeInterval = 8) =>
+    simple int fundingTimeInterval_seconds = fundingTimeInterval * 60 * 60
+    simple int timeframe_seconds           = timeframe.in_seconds()
+    simple int oneYearFundTimes            = 365 * 24 / fundingTimeInterval
+    if not str.endswith(syminfo.tickerid, ".P")
+        runtime.error("this symbol is not a Perp, cannot get fundingRate")
+    if timeframe_seconds > fundingTimeInterval_seconds or fundingTimeInterval_seconds % timeframe_seconds != 0
+        runtime.error("dont support this timeframe to get fundingRate")
+    string thisFrSymbol = syminfo.tickerid + "_FR"
+    float fr = request.security(thisFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
+    var float lastValide_fr  = fr
+    var float lastValide_pr  = close
+    if not na(fr)
+        lastValide_fr:= fr
+    if close > 0
+        lastValide_pr := close
+    var float frReal = na
+    var float APR = na
+    var array<float> fdArray = array.new<float>()
+    var array<float> prArray = array.new<float>()
+    int utcHour = hour(time_close+1, 'UTC')
+    bool isReal_utcHour = utcHour % fundingTimeInterval == 0
+    var int lastRealFRtime = -1
+    if isReal_utcHour and barstate.isconfirmed and (utcHour != lastRealFRtime) and (not na(lastValide_fr)) and (lastValide_pr > 0)
+        lastRealFRtime    :=  utcHour
+        frReal            :=  lastValide_fr
+        array.push(fdArray , lastValide_fr * lastValide_pr  )
+        array.push(prArray , lastValide_pr                  )
+        if array.size(fdArray) > oneYearFundTimes
+            array.remove(fdArray, 0)
+            array.remove(prArray, 0)
+        APR := array.sum(fdArray) / array.get(prArray, 0)
+        if array.size(fdArray) < oneYearFundTimes
+            APR := APR * oneYearFundTimes / array.size(fdArray)
+    [fr, frReal, APR]
+
+// [fr, frReal, APR] = Get_FundingRate(fundingTimeInterval)
+
+// simple string alterEX          = AlterEX       == "NO" ? syminfo.prefix   : AlterEX
+// simple string alterCurrency    = AlterCurrency == "NO" ? syminfo.currency : AlterCurrency
+// simple string alterFrSymbol    = alterEX + ":" + syminfo.basecurrency + alterCurrency + ".P"
+// [fr_alter, frReal_alter, APR_alter] = request.security(alterFrSymbol, timeframe.main_period, Get_FundingRate(fundingTimeInterval), ignore_invalid_symbol = true)
+// bool ifNoThenAlter = IfNoThenAlter == "YES"
+// fr      := ifNoThenAlter and na(fr) ? fr_alter      : fr
+// frReal  := ifNoThenAlter and na(fr) ? frReal_alter  : frReal
+// APR     := ifNoThenAlter and na(fr) ? APR_alter     : APR
+// plot(APR    * 100 , "APR"    , APR    > 0 ?color.red : color.green  , precision = 3 , format = format.percent , display = display.none)
+// plot(fr     * 100 , "fr"     , fr     > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style=plot.style_stepline)
+// plot(frReal * 100 , "frReal" , frReal > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style=plot.style_stepline, linewidth=4)
+// hline(0, '0')
+
+
