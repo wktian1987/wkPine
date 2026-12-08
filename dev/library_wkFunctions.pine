@@ -1,0 +1,156 @@
+//@version=6
+
+// @description - myFunctions
+library("wkFunctions", overlay = true)
+
+// @function - get Latest Valid Value
+export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
+    varip float latestValidVal = na
+    bool pass_minVal = na(minVal) ? true : val > minVal
+    bool pass_maxVal = na(maxVal) ? true : val < maxVal
+    if not na(val) and pass_minVal and pass_maxVal
+        latestValidVal := val
+    latestValidVal
+
+
+//#region // fundingRate
+
+// string IfNoThenAlter       = input.string("NO" , options = ["NO", "YES"]                )
+// string AlterEX             = input.string("NO" , options = ["NO","BINANCE", "OKX"]      )
+// string AlterCurrency       = input.string("NO" , options = ["NO","USDT", "USDC", "USD"] )
+// int    fundingTimeInterval = input.int(8, display = display.none)
+// @function - get fundingRate
+// @param fundingTimeInterval - funding time interval in hour
+// @returns - [fr, frReal, APR] - fundingRate, fundingRateReal, annualizedRatePerYear
+export Get_FundingRate(simple int fundingTimeInterval = 8) =>
+    simple int fundingTimeInterval_seconds = fundingTimeInterval * 60 * 60
+    simple int timeframe_seconds           = timeframe.in_seconds()
+    simple int oneYearFundTimes            = 365 * 24 / fundingTimeInterval
+    if not str.endswith(syminfo.tickerid, ".P")
+        runtime.error("this symbol is not a Perp, cannot get fundingRate")
+    if timeframe_seconds > fundingTimeInterval_seconds or fundingTimeInterval_seconds % timeframe_seconds != 0
+        runtime.error("dont support this timeframe to get fundingRate")
+    string thisFrSymbol = syminfo.tickerid + "_FR"
+    float fr = request.security(thisFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
+    float latestValide_fr  = LatestValidValue(fr    , na, na)
+    float latestValide_pr  = LatestValidValue(close , 0 , na)
+    var float frReal = na
+    var float APR = na
+    var array<float> fdArray = array.new<float>()
+    var array<float> prArray = array.new<float>()
+    int utcHour = hour(time_close+1, 'UTC')
+    bool isReal_utcHour = utcHour % fundingTimeInterval == 0
+    var int lastRealFRtime = -1
+    if isReal_utcHour and barstate.isconfirmed and (utcHour != lastRealFRtime) and (not na(latestValide_fr)) and (latestValide_pr > 0)
+        lastRealFRtime    :=  utcHour
+        frReal            :=  latestValide_fr
+        array.push(fdArray , latestValide_fr * latestValide_pr  )
+        array.push(prArray , latestValide_pr                  )
+        if array.size(fdArray) > oneYearFundTimes
+            array.remove(fdArray, 0)
+            array.remove(prArray, 0)
+        APR := array.sum(fdArray) / array.get(prArray, 0)
+        if array.size(fdArray) < oneYearFundTimes
+            APR := APR * oneYearFundTimes / array.size(fdArray)
+    [fr, frReal, APR]
+
+// [fr, frReal, APR] = Get_FundingRate(fundingTimeInterval)
+
+// simple string alterEX          = AlterEX       == "NO" ? syminfo.prefix   : AlterEX
+// simple string alterCurrency    = AlterCurrency == "NO" ? syminfo.currency : AlterCurrency
+// simple string alterFrSymbol    = alterEX + ":" + syminfo.basecurrency + alterCurrency + ".P"
+// [fr_alter, frReal_alter, APR_alter] = request.security(alterFrSymbol, timeframe.main_period, Get_FundingRate(fundingTimeInterval), ignore_invalid_symbol = true)
+// bool ifNoThenAlter = IfNoThenAlter == "YES"
+// fr      := ifNoThenAlter and na(fr) ? fr_alter      : fr
+// frReal  := ifNoThenAlter and na(fr) ? frReal_alter  : frReal
+// APR     := ifNoThenAlter and na(fr) ? APR_alter     : APR
+// plot(APR    * 100 , "APR"    , APR    > 0 ?color.red : color.green  , precision = 3 , format = format.percent , display = display.none)
+// plot(fr     * 100 , "fr"     , fr     > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style=plot.style_stepline)
+// plot(frReal * 100 , "frReal" , frReal > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style=plot.style_stepline, linewidth=4)
+// hline(0, '0')
+
+//#endregion // fundingRate
+
+//#region // EasyEMA
+
+// int overTimeBarN = input.int(14, 'overTimeBarN', display = display.none)
+
+// @function - get EasyEMA
+// @param overBarN - over time bar number
+// @returns - easyEMA
+export EasyEMA(float val, int overBarN) =>
+    var easyEMA = val
+    float alpha = 2.0 / (overBarN + 1)
+    if true
+        easyEMA := val * alpha + easyEMA * (1-alpha)
+    easyEMA
+
+// float easyEMA = EasyEMA(close, overTimeBarN)
+// float stdEMA = ta.ema(close, overTimeBarN)
+// plot(easyEMA, title="easyEMA", color=color.blue, linewidth=2)
+// plot(stdEMA, 'stdEMA')
+
+//#endregion // EasyEMA
+
+//#region // Fstring
+
+// int  decimalPlaces  = input.int(-1, 'decimalPlaces', display =display.none, tooltip= 'if < 0 , automatically')   
+// bool addPlus        = input.bool(false, 'addPlus', display=display.none)
+
+// @function 动态精度格式化工具
+// 特性: 
+// 1. 自动计算精度（1%相对精度） 
+// 2. 强制显示 +/- 符号 
+// 3. 预缓存模式提升性能 
+// 4. 稳健处理极小值
+// ——————————————————————————————————————————————————————————————————————————————————————
+// 全局初始化格式化模板数组
+// const string[] f_patterns = array.from(
+//      "{0,number,0}",            // p_idx 0: 整数
+//      "{0,number,0.0}",          // p_idx 1: 1位小数
+//      "{0,number,0.00}",         // p_idx 2: 2位小数
+//      "{0,number,0.000}",        // p_idx 3: 3位小数
+//      "{0,number,0.0000}",       // p_idx 4: 4位小数
+//      "{0,number,0.00000}",      // p_idx 5: 5位小数
+//      "{0,number,0.000000}"      // p_idx 6: 6位小数
+//      )
+// @param val - 输入数值
+// @param decimalPlaces - 小数位数，当值<0时默认自动计算
+// @param addPlus - 是否强制显示 +/- 符号，默认不强制显示
+// @returns - 格式化后的字符串
+export Fstring(float val, simple int decimalPlaces = -1, simple bool addPlus = false) =>
+    string[] f_patterns = array.from(
+         "{0,number,0}",            // p_idx 0: 整数
+         "{0,number,0.0}",          // p_idx 1: 1位小数
+         "{0,number,0.00}",         // p_idx 2: 2位小数
+         "{0,number,0.000}",        // p_idx 3: 3位小数
+         "{0,number,0.0000}",       // p_idx 4: 4位小数
+         "{0,number,0.00000}",      // p_idx 5: 5位小数
+         "{0,number,0.000000}"      // p_idx 6: 6位小数
+         )
+    string result = ""
+    float absVal = math.abs(val)
+    if na(val)
+        result := "NaN"
+    else if absVal == 0
+        // 显式处理 0，避免 math.log10 报错，并提供基础对齐格式
+        result := "+0"
+    else
+        // A. 计算精度索引：基于 1% 相对精度原则
+        // math.log10 获取数量级，2 - log10 得到保持 1% 所需的小数位
+        // 使用 math.min(6, ...) 确保索引不越界，且数值极小时输出 "0.000000"
+        int p_idx = decimalPlaces >= 0 ? decimalPlaces : int(math.max(0, math.min(6, math.ceil(2 - math.log10(absVal)))))
+        // B. 从预缓存数组中获取模板
+        string pattern = array.get(f_patterns, p_idx)
+        // C. 拼接符号并执行格式化
+        // 使用 absVal 格式化确保符号位由我们手动精确控制
+        string sign =   val < 0 ? "-" : ""
+        sign        :=  val > 0 and addPlus ? "+" : sign
+        result := sign + str.format(pattern, absVal)
+    result
+
+// alert(Fstring(close, decimalPlaces, addPlus) , alert.freq_all)
+
+//#endregion // Fstring
+
+

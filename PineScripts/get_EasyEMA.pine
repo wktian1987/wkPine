@@ -1,18 +1,15 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Victortian1987
+
 //@version=6
-indicator("EasyEMA", overlay=true)
+indicator("FundingRate")
 
-overTimeBarN = input.int(14)
+import Victortian1987/wkFunctions/5 as wkFunc 
 
+int overTimeBarN = input.int(14, 'overTimeBarN', display = display.none)
+
+float easyEMA = wkFunc.EasyEMA(close, overTimeBarN)
 float stdEMA = ta.ema(close, overTimeBarN)
-
-EasyEMA(float val, int overBarN) =>
-    var easyEMA = val
-    float alpha = 2.0 / (overBarN + 1)
-    if true
-        easyEMA := val * alpha + easyEMA * (1-alpha)
-    easyEMA
-
-float easyEMA = EasyEMA(close, overTimeBarN)
-
 plot(easyEMA, title="easyEMA", color=color.blue, linewidth=2)
 plot(stdEMA, 'stdEMA')
+
