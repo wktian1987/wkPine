@@ -1,22 +1,22 @@
 //@version=6
 indicator("to2ndCoin")
 
+import Victortian1987/wkFunctions/8 as wkFunc
+
+
 to2ndCoin = input.symbol('CRYPTO:BTCUSD')
 
 float CNYUSD        = request.security("FX_IDC:CNYUSD",timeframe = timeframe.main_period, expression = close)
 float secondPrice   = request.security(to2ndCoin, timeframe.main_period, close)
 
-if na(CNYUSD)
-    runtime.error("无法获取CNYUSD")
+CNYUSD      := wkFunc.LatestValidValue(CNYUSD       , 0, na)
+secondPrice := wkFunc.LatestValidValue(secondPrice  , 0, na)
 
 float CNY_R = na
 if syminfo.currency == "USD" or syminfo.currency == "USDT"
     CNY_R  := 1 / CNYUSD
 if syminfo.currency == "CNY"
     CNY_R  := 1
-
-if na(CNY_R)
-    runtime.error('不支持当前交易对所用货币类型: ' + syminfo.currency)
 
 if str.contains(syminfo.tickerid, "XAUTUSD")        or 
    str.contains(syminfo.tickerid, "XAUUSD")         or 
@@ -30,4 +30,3 @@ plot(toCNY, title = "toCNY", color = toCNY > toCNY[1] ? color.green : color.red)
 
 float to2nd   = close / secondPrice
 plot(to2nd, "to2nd", to2nd > to2nd[1] ? color.green : color.red)
-

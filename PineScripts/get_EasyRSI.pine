@@ -1,0 +1,24 @@
+//@version=6
+indicator("wkRSI")
+
+overBarsN = input.int(14, display = display.none)
+
+float change = close - open
+float upChg  = change > 0 ? high - low  : high - low - math.abs(close - open)
+float dnChg  = change < 0 ? high - low  : high - low - math.abs(close - open)
+
+var avgUpChg = upChg
+var avgDnChg = dnChg
+
+if true
+    avgUpChg := (avgUpChg * (overBarsN - 1) + upChg ) / overBarsN
+    avgDnChg := (avgDnChg * (overBarsN - 1) + dnChg ) / overBarsN
+
+float wkRS = avgUpChg / avgDnChg
+float wkRSI = 100 * (avgUpChg / (avgUpChg + avgDnChg) )
+
+plot(wkRSI, 'wkRSI')
+
+float stdRSI = ta.rsi(close, overBarsN)
+plot(stdRSI, 'stdRSI')
+
