@@ -2,6 +2,8 @@
 
 indicator("balanceX4")
 
+import Victortian1987/wkFunctions/8 as wkFunc
+
 const int allSeats = 4
 const float eachTargetProportion = 1 / allSeats
 
@@ -321,7 +323,7 @@ if inTradingTime and (not toBackToChange) and (not toAllocate) and (seat_symbol_
     toBalance := this_toBalance_up or this_toBalance_dn ? true : toBalance
     if this_toBalance_up or this_toBalance_dn
         thereAlert       :=  true
-        newAlertMessage  +=  'toBalance: \n' + 'symbol_1 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + str.tostring(this_seatProportion * 100, '0.00') + '%' + '\n'
+        newAlertMessage  +=  'toBalance: \n' + 'symbol_1 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + wkFunc.Fstring(this_seatProportion * 100) + '%' + '\n'
 if inTradingTime and (not toBackToChange) and (not toAllocate) and (seat_symbol_2 > 0)
     float this_seatProportion = proportion_symbol_2 / seat_symbol_2
     bool  this_toBalance_up = this_seatProportion > upLimit
@@ -329,7 +331,7 @@ if inTradingTime and (not toBackToChange) and (not toAllocate) and (seat_symbol_
     toBalance := this_toBalance_up or this_toBalance_dn ? true : toBalance
     if this_toBalance_up or this_toBalance_dn
         thereAlert       :=  true
-        newAlertMessage  +=  'toBalance: \n' + 'symbol_2 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + str.tostring(this_seatProportion * 100, '0.00') + '%' + '\n'
+        newAlertMessage  +=  'toBalance: \n' + 'symbol_2 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + wkFunc.Fstring(this_seatProportion * 100) + '%' + '\n'
 if inTradingTime and (not toBackToChange) and (not toAllocate) and (seat_symbol_3 > 0)
     float this_seatProportion = proportion_symbol_3 / seat_symbol_3
     bool  this_toBalance_up = this_seatProportion > upLimit
@@ -337,7 +339,7 @@ if inTradingTime and (not toBackToChange) and (not toAllocate) and (seat_symbol_
     toBalance := this_toBalance_up or this_toBalance_dn ? true : toBalance
     if this_toBalance_up or this_toBalance_dn
         thereAlert       :=  true
-        newAlertMessage  +=  'toBalance: \n' + 'symbol_3 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + str.tostring(this_seatProportion * 100, '0.00') + '%' + '\n'
+        newAlertMessage  +=  'toBalance: \n' + 'symbol_3 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + wkFunc.Fstring(this_seatProportion * 100) + '%' + '\n'
 if inTradingTime and (not toBackToChange) and (not toAllocate) and (seat_symbol_4 > 0)
     float this_seatProportion = proportion_symbol_4 / seat_symbol_4
     bool  this_toBalance_up = this_seatProportion > upLimit
@@ -345,7 +347,7 @@ if inTradingTime and (not toBackToChange) and (not toAllocate) and (seat_symbol_
     toBalance := this_toBalance_up or this_toBalance_dn ? true : toBalance
     if this_toBalance_up or this_toBalance_dn
         thereAlert       :=  true
-        newAlertMessage  +=  'toBalance: \n' + 'symbol_4 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + str.tostring(this_seatProportion * 100, '0.00') + '%' + '\n'
+        newAlertMessage  +=  'toBalance: \n' + 'symbol_4 超出平衡范围, 准备调整' + '\n' + '当前比例: ' + wkFunc.Fstring(this_seatProportion * 100) + '%' + '\n'
 if toBalance and thereAlert
     newAlertMessage += '\n'
 
@@ -397,10 +399,10 @@ if isAuto and inTradingTime and (toBackToChange or toAllocate or toBalance)
     toChangeTarget              :=  new_toChangeTarget
     thereAlert                  :=  true
     newAlertMessage             :=   '已设置自动调仓, 当前持仓已调整： '                                           + '\n' + 
-                                     'symbol_1: ' + str.tostring(proportion_symbol_1 * 100, '0.00') + '%'       + '\n' + 
-                                     'symbol_2: ' + str.tostring(proportion_symbol_2 * 100, '0.00') + '%'       + '\n' + 
-                                     'symbol_3: ' + str.tostring(proportion_symbol_3 * 100, '0.00') + '%'       + '\n' + 
-                                     'symbol_4: ' + str.tostring(proportion_symbol_4 * 100, '0.00') + '%'       + '\n' + 
+                                     'symbol_1: ' + wkFunc.Fstring(proportion_symbol_1 * 100) + '%'       + '\n' + 
+                                     'symbol_2: ' + wkFunc.Fstring(proportion_symbol_2 * 100) + '%'       + '\n' + 
+                                     'symbol_3: ' + wkFunc.Fstring(proportion_symbol_3 * 100) + '%'       + '\n' + 
+                                     'symbol_4: ' + wkFunc.Fstring(proportion_symbol_4 * 100) + '%'       + '\n' + 
                                      '\n'
 
 const color color_bluee   = color.blue
@@ -424,10 +426,6 @@ color color_tvmToChange = color_bluee
 color_tvmToChange := tvm_toChange > 1.01 ? color_green : color_tvmToChange
 color_tvmToChange := tvm_toChange < 0.99 ? color_reddd : color_tvmToChange
 
-color color_toChangeMul = color_bluee
-color_toChangeMul := toChangeMul > backToChangeMul ? color_green : color_toChangeMul
-color_toChangeMul := toChangeMul < 1               ? color_reddd : color_toChangeMul
-
 plot(inTradingTime ? proportion_symbol_1 * 100 / seat_symbol_1 : na , "p_1", color_symbol_1 , format = format.percent, style = plot.style_stepline , display = display.none)
 plot(inTradingTime ? proportion_symbol_2 * 100 / seat_symbol_2 : na , "p_2", color_symbol_2 , format = format.percent, style = plot.style_stepline , display = display.none)
 plot(inTradingTime ? proportion_symbol_3 * 100 / seat_symbol_3 : na , "p_3", color_symbol_3 , format = format.percent, style = plot.style_stepline , display = display.none)
@@ -442,8 +440,6 @@ hline(eachTargetProportion * 100, 'mid', display = display.none)
 
 plot(tvm_value   , "tvm_v", color_tvmValue   , display = display.none)
 plot(tvm_toChange, "tvm_c", color_tvmToChange, display = display.none)
-
-plot(toChangeMul, 'cm', color_toChangeMul, display = display.none)
 
 plot(upLimit * 100, 'upLmt', color_green , format = format.percent , display = display.none)
 plot(dnLimit * 100, 'dnLmt', color_reddd , format = format.percent , display = display.none)
@@ -480,7 +476,7 @@ BigProportionChangeAlert(float value, float rcd_value, string symbol_name, float
     if math.abs(change) > alertChangeLimit
         thereBigChange      := true
         bigChangeMessage    += change > 0 ? '↑ ' : '↓ '
-        bigChangeMessage    += symbol_name + ' 持仓价值占比变化: ' + str.tostring(rcd_value * 100, '0.00') + '%' + ' -> ' + str.tostring(value * 100, '0.00') + '%'
+        bigChangeMessage    += symbol_name + ' 持仓价值占比变化: ' + wkFunc.Fstring(rcd_value * 100) + '%' + ' -> ' + wkFunc.Fstring(value * 100) + '%'
     [thereBigChange, bigChangeMessage]
 
 [thereBigChange_1 , bigChangeMessage_1 ] = BigProportionChangeAlert(proportion_symbol_1        , rcd_proportion_symbol_1        , 'symbol_1'         , 0.01)
@@ -543,32 +539,32 @@ if barstate.isrealtime and canAlert and (thereAlert or mustAlert)
     lastAlertTime := operateTime
     newAlertMessage +=    
                          '当前持仓比例: '                                                                 + '\n' + 
-                         'proportion_symbol_1: ' + str.tostring(proportion_symbol_1 * 100, '0.00') + '%' + '\n' + 
-                         'proportion_symbol_2: ' + str.tostring(proportion_symbol_2 * 100, '0.00') + '%' + '\n' + 
-                         'proportion_symbol_3: ' + str.tostring(proportion_symbol_3 * 100, '0.00') + '%' + '\n' +
-                         'proportion_symbol_4: ' + str.tostring(proportion_symbol_4 * 100, '0.00') + '%' + '\n' +
+                         'proportion_symbol_1: ' + wkFunc.Fstring(proportion_symbol_1 * 100) + '%' + '\n' + 
+                         'proportion_symbol_2: ' + wkFunc.Fstring(proportion_symbol_2 * 100) + '%' + '\n' + 
+                         'proportion_symbol_3: ' + wkFunc.Fstring(proportion_symbol_3 * 100) + '%' + '\n' +
+                         'proportion_symbol_4: ' + wkFunc.Fstring(proportion_symbol_4 * 100) + '%' + '\n' +
                          '当前虚拟持仓比例: '                                                                              + '\n' +
-                         'virtual_proportion_symbol_1: ' + str.tostring(virtual_proportion_symbol_1 * 100, '0.00') + '%' + '\n' +
-                         'virtual_proportion_symbol_2: ' + str.tostring(virtual_proportion_symbol_2 * 100, '0.00') + '%' + '\n' +
-                         'virtual_proportion_symbol_3: ' + str.tostring(virtual_proportion_symbol_3 * 100, '0.00') + '%' + '\n' +
-                         'virtual_proportion_symbol_4: ' + str.tostring(virtual_proportion_symbol_4 * 100, '0.00') + '%' + '\n' +
+                         'virtual_proportion_symbol_1: ' + wkFunc.Fstring(virtual_proportion_symbol_1 * 100) + '%' + '\n' +
+                         'virtual_proportion_symbol_2: ' + wkFunc.Fstring(virtual_proportion_symbol_2 * 100) + '%' + '\n' +
+                         'virtual_proportion_symbol_3: ' + wkFunc.Fstring(virtual_proportion_symbol_3 * 100) + '%' + '\n' +
+                         'virtual_proportion_symbol_4: ' + wkFunc.Fstring(virtual_proportion_symbol_4 * 100) + '%' + '\n' +
                          '当前持仓价值倍数: '                                   + '\n' +
-                         'tvm_value: '    + str.tostring(tvm_value   , '0.00') + '\n' +
-                         'tvm_toChange: ' + str.tostring(tvm_toChange, '0.00') + '\n' +
-                         "allValue: " + str.tostring(allValue, '0.0') + '\n' +
-                         'allToChange: ' + str.tostring(allToChange, '0.000') + '\n' + 
+                         'tvm_value: '    + wkFunc.Fstring(tvm_value   ) + '\n' +
+                         'tvm_toChange: ' + wkFunc.Fstring(tvm_toChange) + '\n' +
+                         "allValue: "     + wkFunc.Fstring(allValue   )  + '\n' +
+                         'allToChange: '  + wkFunc.Fstring(allToChange)  + '\n' + 
                          'updnLimit method: ' + 
-                         (    toCalculateLimitByEachChange ? 'calculateLimitByEachChange: ' + str.tostring(calculateLimitByEachChange * 100, '0.0') + '%' + '\n' : '') + 
-                         (not toCalculateLimitByEachChange ? 'defaultLimitChg: '            + str.tostring(defaultLimitChg            * 100, '0.0') + '%' + '\n' : '') +
-                         'uplimit: ' + str.tostring(upLimit * 100, '0.00') + '%' + '\n' +
-                         'dnlimit: ' + str.tostring(dnLimit * 100, '0.00') + '%' + '\n' + 
+                         (    toCalculateLimitByEachChange ? 'calculateLimitByEachChange: ' + wkFunc.Fstring(calculateLimitByEachChange * 100) + '%' + '\n' : '') + 
+                         (not toCalculateLimitByEachChange ? 'defaultLimitChg: '            + wkFunc.Fstring(defaultLimitChg            * 100) + '%' + '\n' : '') +
+                         'uplimit: ' + wkFunc.Fstring(upLimit * 100) + '%' + '\n' +
+                         'dnlimit: ' + wkFunc.Fstring(dnLimit * 100) + '%' + '\n' + 
                          'symbol_toChange: ' + symbol_toChange + ' ; ' +
-                         'toChangeTarget: ' + str.tostring(toChangeTarget) + ' ; ' +
-                         'toChangeMul: ' + str.tostring(toChangeMul, '0.00') + (toChangeMul > 1 ? ' > 1 已触发' : ' < 1 未触发') + '\n' + 
-                         'symbol_1: ' + symbol_1 + ' ; ' + str.tostring(price_symbol_1) + '\n' +
-                         'symbol_2: ' + symbol_2 + ' ; ' + str.tostring(price_symbol_2) + '\n' +
-                         'symbol_3: ' + symbol_3 + ' ; ' + str.tostring(price_symbol_3) + '\n' +
-                         'symbol_4: ' + symbol_4 + ' ; ' + str.tostring(price_symbol_4) + '\n' +
+                         'toChangeTarget: ' + wkFunc.Fstring(toChangeTarget) + ' ; ' +
+                         'toChangeMul: ' + wkFunc.Fstring(toChangeMul) + (toChangeMul > 1 ? ' > 1 已触发' : ' < 1 未触发') + '\n' + 
+                         'symbol_1: ' + symbol_1 + ' ; ' + wkFunc.Fstring(price_symbol_1) + '\n' +
+                         'symbol_2: ' + symbol_2 + ' ; ' + wkFunc.Fstring(price_symbol_2) + '\n' +
+                         'symbol_3: ' + symbol_3 + ' ; ' + wkFunc.Fstring(price_symbol_3) + '\n' +
+                         'symbol_4: ' + symbol_4 + ' ; ' + wkFunc.Fstring(price_symbol_4) + '\n' +
                          '当前时间: ' + str.format_time(operateTime, timezone = "UTC+8") + '\n' +
                          '当前交易时段: ' + tradeFromTimeString + ' -> ' + tradeToTimeString + '\n' +
                          '当前配置时段: ' + toAllocateFromTimeString + ' -> ' + '\n'
