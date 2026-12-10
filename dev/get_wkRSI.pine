@@ -1,24 +1,44 @@
 //@version=6
-indicator("wkRSI")
+indicator("periodRSI")
 
-overBarsN = input.int(14, display = display.none)
+rsiPeriodN = input.int(14)
+RsiTimeFrame = input.string('1D', options=['asChart','1D', '1W'])
 
-float change = close - open
-float upChg  = change > 0 ? high - low  : high - low - math.abs(close - open)
-float dnChg  = change < 0 ? high - low  : high - low - math.abs(close - open)
 
-var avgUpChg = upChg
-var avgDnChg = dnChg
+// float change = close - open
+// float upChg  = change > 0 ? high - low  : high - low - math.abs(close - open)
+// float dnChg  = change < 0 ? high - low  : high - low - math.abs(close - open)
 
-if true
-    avgUpChg := (avgUpChg * (overBarsN - 1) + upChg ) / overBarsN
-    avgDnChg := (avgDnChg * (overBarsN - 1) + dnChg ) / overBarsN
+// var avgUpChg = upChg
+// var avgDnChg = dnChg
 
-float wkRS = avgUpChg / avgDnChg
-float wkRSI = 100 * (avgUpChg / (avgUpChg + avgDnChg) )
+// if true
+//     avgUpChg := (avgUpChg * (rsiPeriodN - 1) + upChg ) / rsiPeriodN
+//     avgDnChg := (avgDnChg * (rsiPeriodN - 1) + dnChg ) / rsiPeriodN
 
-plot(wkRSI, 'wkRSI')
+// float wkRS = avgUpChg / avgDnChg
+// float periodRSI = 100 * (avgUpChg / (avgUpChg + avgDnChg) )
 
-float stdRSI = ta.rsi(close, overBarsN)
-plot(stdRSI, 'stdRSI')
+simple string rsiTimeFrame = RsiTimeFrame == 'asChart' ? timeframe.main_period : RsiTimeFrame
+simple int rsiPeriodSeconds = timeframe.in_seconds(rsiTimeFrame)
+simple int chartTimeFrameSeconds = timeframe.in_seconds()
+if rsiPeriodSeconds < chartTimeFrameSeconds
+    runtime.error('rsiPeriodSeconds < chartTimeFrameSeconds')
+// plot(rsiPeriodSeconds, "rsiPeriodSeconds")
+// plot(chartTimeFrameSeconds, 'chartTimeFrameSeconds')
 
+
+float periodRSI = request.security(syminfo.tickerid, rsiTimeFrame, ta.rsi(close, rsiPeriodN))
+
+float periodClose = request.security(syminfo.tickerid, rsiTimeFrame, close)//, lookahead = barmerge.lookahead_on)
+plot(periodClose, 'periodClose', display = display.none)
+
+float period_timeclose = request.security(syminfo.tickerid, rsiTimeFrame, time_close)//, lookahead = barmerge.lookahead_on)
+plot(period_timeclose, 'period_timeclose', display = display.none)
+plot(time_close, "time_close", display = display.none)
+
+
+plot(periodRSI, 'periodRSI', precision = 2)
+
+float stdRSI = ta.rsi(close, rsiPeriodN)
+plot(stdRSI, 'stdRSI', precision = 2)
