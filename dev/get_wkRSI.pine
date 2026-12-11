@@ -1,37 +1,55 @@
 //@version=6
-indicator("periodRSI")
+indicator("wkRSI")
 
 rsiPeriodN = input.int(14)
 RsiTimeFrame = input.string('1D', options=['asChart','1D', '1W'])
+upColor = input.color(color.green, display=display.none)
+upColorLimit = input.int(70, display=display.none)
+dnColor = input.color(color.red, display=display.none)
+dnColorLimit = input.int(30, display=display.none)
+midColor = input.color(color.blue, display=display.none)
 
 simple string rsiTimeFrame = RsiTimeFrame == 'asChart' ? timeframe.main_period : RsiTimeFrame
-simple int rsiPeriodSeconds = timeframe.in_seconds(rsiTimeFrame)
-simple int chartTimeFrameSeconds = timeframe.in_seconds()
-if rsiPeriodSeconds < chartTimeFrameSeconds
-    runtime.error('rsiPeriodSeconds < chartTimeFrameSeconds')
-// plot(rsiPeriodSeconds, "rsiPeriodSeconds")
-// plot(chartTimeFrameSeconds, 'chartTimeFrameSeconds')
 
+//#region // WKRSI
+// @function - get WKRSI, 注意: 这个函数只能复制使用, 不能export
+// @param N - rsi period
+// @param timeframe - rsi timeframe
+// @returns - wkRSI
 WKRSI(simple int N, simple string timeframe) =>
+    simple int rsiPeriodSeconds = timeframe.in_seconds(timeframe)
+    simple int chartTimeFrameSeconds = timeframe.in_seconds()
+    if rsiPeriodSeconds < chartTimeFrameSeconds
+        runtime.error('rsiPeriodSeconds < chartTimeFrameSeconds')
     float change = close - close[1]
-    float upChg  = change > 0 ?      change  : 0
-    float dnChg  = change < 0 ? -1 * change  : 0
+    float chgABS = math.abs(change)
+    float upChg  = change > 0 ? chgABS  : 0
+    float dnChg  = change < 0 ? chgABS  : 0
     var avgUpChg = upChg
     var avgDnChg = dnChg
     if true
         avgUpChg := (avgUpChg * (N - 1) + upChg ) / N
         avgDnChg := (avgDnChg * (N - 1) + dnChg ) / N
-    float wkRSI = 100 * (avgUpChg / (avgUpChg + avgDnChg) )
+    [_timeframe_avgUpChg, _timeframe_avgDnChg, _timeframe_close] = request.security(syminfo.tickerid, timeframe, [avgUpChg[1], avgDnChg[1], close[1]], lookahead = barmerge.lookahead_on)
+    float timeframe_change = close - _timeframe_close
+    float timeframe_chgABS = math.abs(timeframe_change)
+    float timeframe_upChg  = timeframe_change > 0 ? timeframe_chgABS  : 0
+    float timeframe_dnChg  = timeframe_change < 0 ? timeframe_chgABS  : 0
+    float timeframe_avgUpChg = (_timeframe_avgUpChg * (N - 1) + timeframe_upChg)/ N
+    float timeframe_avgDnChg = (_timeframe_avgDnChg * (N - 1) + timeframe_dnChg)/ N
+    float wkRSI = 100 * (timeframe_avgUpChg / (timeframe_avgUpChg + timeframe_avgDnChg) )
     wkRSI
+//#endregion // WKRSI
 
 float wkRSI = WKRSI(rsiPeriodN, rsiTimeFrame)
-plot(wkRSI, 'wkRSI', precision = 2)
-
-float periodRSI = request.security(syminfo.tickerid, rsiTimeFrame, ta.rsi(close, rsiPeriodN))
-plot(periodRSI, 'periodRSI', precision = 2)
+color color_wkRSI = midColor
+color_wkRSI := wkRSI > upColorLimit ? upColor : color_wkRSI
+color_wkRSI := wkRSI < dnColorLimit ? dnColor : color_wkRSI
+plot(wkRSI, 'wkRSI', color_wkRSI , precision = 2)
 
 float stdRSI = ta.rsi(close, rsiPeriodN)
-plot(stdRSI, 'stdRSI', precision = 2)
+color color_stdRSI = midColor
+color_stdRSI := stdRSI > upColorLimit ? upColor : color_stdRSI
+color_stdRSI := stdRSI < dnColorLimit ? dnColor : color_stdRSI
+plot(stdRSI, 'stdRSI', color_stdRSI , precision = 2)
 
-float periodClose = request.security(syminfo.tickerid, rsiTimeFrame, close)//, lookahead = barmerge.lookahead_on)
-plot(periodClose, 'periodClose', display = display.none)

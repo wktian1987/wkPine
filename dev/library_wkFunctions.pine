@@ -22,7 +22,7 @@ export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
 // @function - get fundingRate
 // @param fundingTimeInterval - funding time interval in hour
 // @returns - [fr, frReal, APR] - fundingRate, fundingRateReal, annualizedRatePerYear
-export Get_FundingRate(simple int fundingTimeInterval = 8) =>
+export FundingRate(simple int fundingTimeInterval = 8) =>
     simple int fundingTimeInterval_seconds = fundingTimeInterval * 60 * 60
     simple int timeframe_seconds           = timeframe.in_seconds()
     simple int oneYearFundTimes            = 365 * 24 / fundingTimeInterval
@@ -54,12 +54,12 @@ export Get_FundingRate(simple int fundingTimeInterval = 8) =>
             APR := APR * oneYearFundTimes / array.size(fdArray)
     [fr, frReal, APR]
 
-// [fr, frReal, APR] = Get_FundingRate(fundingTimeInterval)
+// [fr, frReal, APR] = FundingRate(fundingTimeInterval)
 
 // simple string alterEX          = AlterEX       == "NO" ? syminfo.prefix   : AlterEX
 // simple string alterCurrency    = AlterCurrency == "NO" ? syminfo.currency : AlterCurrency
 // simple string alterFrSymbol    = alterEX + ":" + syminfo.basecurrency + alterCurrency + ".P"
-// [fr_alter, frReal_alter, APR_alter] = request.security(alterFrSymbol, timeframe.main_period, Get_FundingRate(fundingTimeInterval), ignore_invalid_symbol = true)
+// [fr_alter, frReal_alter, APR_alter] = request.security(alterFrSymbol, timeframe.main_period, FundingRate(fundingTimeInterval), ignore_invalid_symbol = true)
 // bool ifNoThenAlter = IfNoThenAlter == "YES"
 // fr      := ifNoThenAlter and na(fr) ? fr_alter      : fr
 // frReal  := ifNoThenAlter and na(fr) ? frReal_alter  : frReal
@@ -153,4 +153,34 @@ export Fstring(float val, simple int decimalPlaces = -1, simple bool addPlus = f
 
 //#endregion // Fstring
 
+
+//#region // WKRSI
+// @function - get WKRSI, 注意: 这个函数只能复制使用, 不能export
+// @param N - rsi period
+// @param timeframe - rsi timeframe
+// @returns - wkRSI
+WKRSI(simple int N, simple string timeframe) =>
+    simple int rsiPeriodSeconds = timeframe.in_seconds(timeframe)
+    simple int chartTimeFrameSeconds = timeframe.in_seconds()
+    if rsiPeriodSeconds < chartTimeFrameSeconds
+        runtime.error('rsiPeriodSeconds < chartTimeFrameSeconds')
+    float change = close - close[1]
+    float chgABS = math.abs(change)
+    float upChg  = change > 0 ? chgABS  : 0
+    float dnChg  = change < 0 ? chgABS  : 0
+    var avgUpChg = upChg
+    var avgDnChg = dnChg
+    if true
+        avgUpChg := (avgUpChg * (N - 1) + upChg ) / N
+        avgDnChg := (avgDnChg * (N - 1) + dnChg ) / N
+    [_timeframe_avgUpChg, _timeframe_avgDnChg, _timeframe_close] = request.security(syminfo.tickerid, timeframe, [avgUpChg[1], avgDnChg[1], close[1]], lookahead = barmerge.lookahead_on)
+    float timeframe_change = close - _timeframe_close
+    float timeframe_chgABS = math.abs(timeframe_change)
+    float timeframe_upChg  = timeframe_change > 0 ? timeframe_chgABS  : 0
+    float timeframe_dnChg  = timeframe_change < 0 ? timeframe_chgABS  : 0
+    float timeframe_avgUpChg = (_timeframe_avgUpChg * (N - 1) + timeframe_upChg)/ N
+    float timeframe_avgDnChg = (_timeframe_avgDnChg * (N - 1) + timeframe_dnChg)/ N
+    float wkRSI = 100 * (timeframe_avgUpChg / (timeframe_avgUpChg + timeframe_avgDnChg) )
+    wkRSI
+//#endregion // WKRSI
 
