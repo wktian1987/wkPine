@@ -3,7 +3,6 @@
 // @description - myFunctions
 library("wkFunctions", overlay = true)
 
-// @function - get Latest Valid Value
 export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     varip float latestValidVal = na
     bool pass_minVal = na(minVal) ? true : val > minVal
@@ -12,6 +11,17 @@ export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
         latestValidVal := val
     latestValidVal
 
+export BarNbyDays(simple float dayN) =>
+    simple int dayNtoSeconds        = math.ceil(dayN * 24 * 60 * 60)
+    simple int thisTimeFrameSeconds = timeframe.in_seconds() 
+    simple int barNbyDays           = math.ceil(dayNtoSeconds/thisTimeFrameSeconds)
+    barNbyDays
+
+export PassedProportionOfTimeframe() =>
+    simple int  mainPeriodTimelong   =  1000 * timeframe.in_seconds()
+    int         passedTimelong       =  barstate.isrealtime ? timenow - time : mainPeriodTimelong
+    float       passedProportionOfTimeframe = passedTimelong / mainPeriodTimelong
+    passedProportionOfTimeframe
 
 //#region // fundingRate
 
@@ -71,26 +81,26 @@ export FundingRate(simple int fundingTimeInterval = 8) =>
 
 //#endregion // fundingRate
 
-//#region // EasyEMA
+//#region // WKEMA
 
 // int overTimeBarN = input.int(14, 'overTimeBarN', display = display.none)
 
-// @function - get EasyEMA
+// @function - get WKEMA
 // @param overBarN - over time bar number
-// @returns - easyEMA
-export EasyEMA(float val, int overBarN) =>
-    var easyEMA = val
+// @returns - wkEMA
+export WKEMA(float val, int overBarN) =>
+    var wkEMA = val
     float alpha = 2.0 / (overBarN + 1)
     if true
-        easyEMA := val * alpha + easyEMA * (1-alpha)
-    easyEMA
+        wkEMA := val * alpha + wkEMA * (1-alpha)
+    wkEMA
 
-// float easyEMA = EasyEMA(close, overTimeBarN)
+// float wkEMA = WKEMA(close, overTimeBarN)
 // float stdEMA = ta.ema(close, overTimeBarN)
-// plot(easyEMA, title="easyEMA", color=color.blue, linewidth=2)
+// plot(wkEMA, title="wkEMA", color=color.blue, linewidth=2)
 // plot(stdEMA, 'stdEMA')
 
-//#endregion // EasyEMA
+//#endregion // WKEMA
 
 //#region // Fstring
 

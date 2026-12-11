@@ -1,0 +1,19 @@
+//@version=6
+indicator("wkVOL")
+import Victortian1987/wkFunctions/10 as wkFunc 
+
+OverBarsN = input.int  (0, display = display.none , tooltip = "用于计算均值的bar数, <=0 表示使用天数计算"   )
+simple float OverDaysN = input.float(14, display = display.none , active = OverBarsN <= 0                              )
+simple int overBarsN = OverBarsN > 0 ? OverBarsN : wkFunc.BarNbyDays(OverDaysN)
+
+float sma_volume = ta.sma(volume, overBarsN)
+float ema_volume = ta.ema(volume, overBarsN)
+float wma_volume = ta.wma(volume, overBarsN)
+
+plot(sma_volume, "sma_volume", color = color.red, style = plot.style_stepline, linewidth = 1)
+plot(ema_volume, "ema_volume", color = color.green, style = plot.style_stepline, linewidth = 1)
+plot(wma_volume, "wma_volume", color = color.blue, style = plot.style_stepline, linewidth = 1)
+
+plot(volume, 'volume', close > close[1] ?color.green :color.red, style=plot.style_columns)
+
+

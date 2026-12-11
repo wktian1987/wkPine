@@ -3,6 +3,7 @@
 indicator("FundingRate", precision = 3)
 
 import Victortian1987/wkFunctions/8 as wkFunc 
+
 string IfNoThenAlter       = input.string("NO" , options = ["NO", "YES"]                )
 string AlterEX             = input.string("NO" , options = ["NO","BINANCE", "OKX"]      )
 string AlterCurrency       = input.string("NO" , options = ["NO","USDT", "USDC", "USD"] )
