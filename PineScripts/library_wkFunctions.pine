@@ -3,6 +3,20 @@
 // @description - myFunctions
 library("wkFunctions", overlay = true)
 
+// syminfo: 
+// tickerid: BINANCE:BTCUSDT.P
+// prefix: BINANCE
+// ticker: BTCUSDT.P
+// basecurrency: BTC
+// currency: USDT
+// simple string SYMINFO =  "syminfo: "                                + '\n' +
+//                          "ticker.standard(): " + ticker.standard()  + '\n' +
+//                          "tickerid: "       + syminfo.tickerid      + '\n' +
+//                          "prefix: "         + syminfo.prefix        + '\n' +
+//                          "ticker: "         + syminfo.ticker        + '\n' +
+//                          "basecurrency: "   + syminfo.basecurrency  + '\n' +
+//                          "currency: "       + syminfo.currency      + '\n\n'
+
 export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     varip float latestValidVal = na
     bool pass_minVal = na(minVal) ? true : val > minVal
@@ -83,9 +97,19 @@ export FundingRate(simple int fundingTimeInterval = 8) =>
 
 //#region // HigherTimeframe
 higherBarN      = input.int(200, 'higherBarN')
-HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30', '60', '240', '1D', '1W'])
+HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '8H', '1D', '2D', '1W'])
 isHigherTimeframeValid(simple string HigherTimeframe)=>
-    simple string higherTimeframe = HigherTimeframe == 'asChart' ? timeframe.main_period : HigherTimeframe
+    simple string higherTimeframe = switch HigherTimeframe
+        '30M'        => '30'
+        '1H'         => '60'
+        '2H'         => '120'
+        '3H'         => '180'
+        '4H'         => '240'
+        '8H'         => '480'
+        '1D'         => '1D'
+        '2D'         => '2D'
+        '1W'         => '1W'
+        'asChart'    => timeframe.main_period
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     simple int chartTimeFrameSeconds  = timeframe.in_seconds()
     if higherTimeframeSeconds < chartTimeFrameSeconds
