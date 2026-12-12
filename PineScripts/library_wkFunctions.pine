@@ -81,26 +81,62 @@ export FundingRate(simple int fundingTimeInterval = 8) =>
 
 //#endregion // fundingRate
 
-//#region // WKEMA
+//#region // HigherTimeframe
+higherBarN      = input.int(200, 'higherBarN')
+HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30', '60', '240', '1D', '1W'])
+isHigherTimeframeValid(simple string HigherTimeframe)=>
+    simple string higherTimeframe = HigherTimeframe == 'asChart' ? timeframe.main_period : HigherTimeframe
+    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
+    simple int chartTimeFrameSeconds  = timeframe.in_seconds()
+    if higherTimeframeSeconds < chartTimeFrameSeconds
+        runtime.error('higherTimeframeSeconds < chartTimeFrameSeconds')
+    simple bool higherTimeframeValid = not (higherTimeframeSeconds < chartTimeFrameSeconds)
+    [higherTimeframeValid, higherTimeframe]
+[higherTimeframeValid, higherTimeframe] = isHigherTimeframeValid(HigherTimeframe)
 
-// int overTimeBarN = input.int(14, 'overTimeBarN', display = display.none)
+// 下面三个函数只能复制使用
+
+HigherTimeframeEMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+    simple float alpha = 2.0 / (higherBarN + 1)
+    float higherTimeframeEMA = ta.ema(val, higherBarN)
+    float last_ema = request.security(syminfo.tickerid, higherTimeframe, higherTimeframeEMA[1], lookahead = barmerge.lookahead_on)
+    val * alpha + last_ema * (1-alpha)
+HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+    float higherTimeframe_N1_SMA = ta.sma(val, higherBarN-1)
+    float valN1SUM = (higherBarN-1)*higherTimeframe_N1_SMA
+    float last_N1_valN1SUM = request.security(syminfo.tickerid, higherTimeframe, valN1SUM[1], lookahead = barmerge.lookahead_on)
+    (val + last_N1_valN1SUM)/higherBarN
+HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+    float higherTimeframe_N1_WMA = ta.wma(val, higherBarN-1)
+    float valN1WSUM = 0.5 * higherBarN * (higherBarN-1) * higherTimeframe_N1_WMA
+    float last_N1_valN1WSUM = request.security(syminfo.tickerid, higherTimeframe, valN1WSUM[1], lookahead = barmerge.lookahead_on)
+    (higherBarN * val + last_N1_valN1WSUM) / (0.5 * higherBarN * (higherBarN + 1) )
+
+
+float higherEMA = HigherTimeframeEMA(close, higherBarN, higherTimeframe)
+plot(higherEMA, 'higherEMA', display = display.none)
+float higherSMA = HigherTimeframeSMA(close, higherBarN, higherTimeframe)
+plot(higherSMA, 'higherSMA', display = display.none)
+float higherWMA = HigherTimeframeWMA(close, higherBarN, higherTimeframe)
+plot(higherWMA, 'higherWMA', display = display.none)
+
 
 // @function - get WKEMA
 // @param overBarN - over time bar number
 // @returns - wkEMA
-export WKEMA(float val, int overBarN) =>
+export WKEMA(float val, simple int overBarN) =>
+    simple float alpha = 2.0 / (overBarN + 1)
     var wkEMA = val
-    float alpha = 2.0 / (overBarN + 1)
     if true
         wkEMA := val * alpha + wkEMA * (1-alpha)
     wkEMA
 
 // float wkEMA = WKEMA(close, overTimeBarN)
-// float stdEMA = ta.ema(close, overTimeBarN)
 // plot(wkEMA, title="wkEMA", color=color.blue, linewidth=2)
+// float stdEMA = ta.ema(close, overTimeBarN)
 // plot(stdEMA, 'stdEMA')
 
-//#endregion // WKEMA
+//#endregion // HigherTimeframe
 
 //#region // Fstring
 
@@ -165,7 +201,7 @@ export Fstring(float val, simple int decimalPlaces = -1, simple bool addPlus = f
 
 
 //#region // WKRSI
-// @function - get WKRSI, 注意: 这个函数只能复制使用, 不能export
+// @function - get WKRSI; 注意: 这个函数只能复制使用, 不能export
 // @param N - rsi period
 // @param timeframe - rsi timeframe
 // @returns - wkRSI
@@ -193,4 +229,3 @@ WKRSI(simple int N, simple string timeframe) =>
     float wkRSI = 100 * (timeframe_avgUpChg / (timeframe_avgUpChg + timeframe_avgDnChg) )
     wkRSI
 //#endregion // WKRSI
-

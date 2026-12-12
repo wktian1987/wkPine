@@ -12,7 +12,7 @@ midColor = input.color(color.blue, display=display.none)
 simple string rsiTimeFrame = RsiTimeFrame == 'asChart' ? timeframe.main_period : RsiTimeFrame
 
 //#region // WKRSI
-// @function - get WKRSI, 注意: 这个函数只能复制使用, 不能export
+// @function - get WKRSI; 注意: 这个函数只能复制使用, 不能export
 // @param N - rsi period
 // @param timeframe - rsi timeframe
 // @returns - wkRSI

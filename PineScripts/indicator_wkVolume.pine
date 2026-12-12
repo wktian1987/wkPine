@@ -1,19 +1,36 @@
 //@version=6
 indicator("wkVOL")
-import Victortian1987/wkFunctions/10 as wkFunc 
-
-OverBarsN = input.int  (0, display = display.none , tooltip = "用于计算均值的bar数, <=0 表示使用天数计算"   )
-simple float OverDaysN = input.float(14, display = display.none , active = OverBarsN <= 0                              )
-simple int overBarsN = OverBarsN > 0 ? OverBarsN : wkFunc.BarNbyDays(OverDaysN)
-
-float sma_volume = ta.sma(volume, overBarsN)
-float ema_volume = ta.ema(volume, overBarsN)
-float wma_volume = ta.wma(volume, overBarsN)
-
-plot(sma_volume, "sma_volume", color = color.red, style = plot.style_stepline, linewidth = 1)
-plot(ema_volume, "ema_volume", color = color.green, style = plot.style_stepline, linewidth = 1)
-plot(wma_volume, "wma_volume", color = color.blue, style = plot.style_stepline, linewidth = 1)
 
 plot(volume, 'volume', close > close[1] ?color.green :color.red, style=plot.style_columns)
+
+higherBarN      = input.int(200, 'higherBarN')
+HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30', '60', '240', '1D', '1W'])
+isHigherTimeframeValid(simple string HigherTimeframe)=>
+    simple string higherTimeframe = HigherTimeframe == 'asChart' ? timeframe.main_period : HigherTimeframe
+    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
+    simple int chartTimeFrameSeconds  = timeframe.in_seconds()
+    simple float higherMultiAsChart = higherTimeframeSeconds / chartTimeFrameSeconds
+    if higherTimeframeSeconds < chartTimeFrameSeconds
+        runtime.error('higherTimeframeSeconds < chartTimeFrameSeconds')
+    simple bool higherTimeframeValid = not (higherTimeframeSeconds < chartTimeFrameSeconds)
+    [higherTimeframeValid, higherTimeframe, higherMultiAsChart]
+[higherTimeframeValid, higherTimeframe, higherMultiAsChart] = isHigherTimeframeValid(HigherTimeframe)
+
+float sma_volume = ta.sma(volume, higherBarN)
+float ema_volume = ta.ema(volume, higherBarN)
+float wma_volume = ta.wma(volume, higherBarN)
+
+float higher_1_sma_volume = request.security(syminfo.tickerid, higherTimeframe, sma_volume[1], lookahead = barmerge.lookahead_on)
+float higher_1_ema_volume = request.security(syminfo.tickerid, higherTimeframe, ema_volume[1], lookahead = barmerge.lookahead_on)
+float higher_1_wma_volume = request.security(syminfo.tickerid, higherTimeframe, wma_volume[1], lookahead = barmerge.lookahead_on)
+
+float higher_1_sma_volume_share = higher_1_sma_volume / higherMultiAsChart
+float higher_1_ema_volume_share = higher_1_ema_volume / higherMultiAsChart
+float higher_1_wma_volume_share = higher_1_wma_volume / higherMultiAsChart
+
+plot(higher_1_sma_volume_share, "higher_1_sma_share", color = color.red    , style = plot.style_stepline )
+plot(higher_1_ema_volume_share, "higher_1_ema_share", color = color.green  , style = plot.style_stepline )
+plot(higher_1_wma_volume_share, "higher_1_wma_share", color = color.blue   , style = plot.style_stepline )
+
 
 
