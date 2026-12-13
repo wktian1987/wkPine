@@ -47,6 +47,60 @@ export WKEMA(float val, simple int overBarN) =>
         wkEMA := val * alpha + wkEMA * (1-alpha)
     wkEMA
 
+//#region // Fstring
+// @function 动态精度格式化工具
+// 特性: 
+// 1. 自动计算精度（1%相对精度） 
+// 2. 强制显示 +/- 符号 
+// 3. 预缓存模式提升性能 
+// 4. 稳健处理极小值
+// ——————————————————————————————————————————————————————————————————————————————————————
+// 全局初始化格式化模板数组
+// const string[] f_patterns = array.from(
+//      "{0,number,0}",            // p_idx 0: 整数
+//      "{0,number,0.0}",          // p_idx 1: 1位小数
+//      "{0,number,0.00}",         // p_idx 2: 2位小数
+//      "{0,number,0.000}",        // p_idx 3: 3位小数
+//      "{0,number,0.0000}",       // p_idx 4: 4位小数
+//      "{0,number,0.00000}",      // p_idx 5: 5位小数
+//      "{0,number,0.000000}"      // p_idx 6: 6位小数
+//      )
+// @param val - 输入数值
+// @param decimalPlaces - 小数位数，当值<0时默认自动计算
+// @param addPlus - 是否强制显示 +/- 符号，默认不强制显示
+// @returns - 格式化后的字符串
+export Fstring(float val, simple int decimalPlaces = -1, simple bool addPlus = false) =>
+    string[] f_patterns = array.from(
+         "{0,number,0}",            // p_idx 0: 整数
+         "{0,number,0.0}",          // p_idx 1: 1位小数
+         "{0,number,0.00}",         // p_idx 2: 2位小数
+         "{0,number,0.000}",        // p_idx 3: 3位小数
+         "{0,number,0.0000}",       // p_idx 4: 4位小数
+         "{0,number,0.00000}",      // p_idx 5: 5位小数
+         "{0,number,0.000000}"      // p_idx 6: 6位小数
+         )
+    string result = ""
+    float absVal = math.abs(val)
+    if na(val)
+        result := "NaN"
+    else if absVal == 0
+        // 显式处理 0，避免 math.log10 报错，并提供基础对齐格式
+        result := "+0"
+    else
+        // A. 计算精度索引：基于 1% 相对精度原则
+        // math.log10 获取数量级，2 - log10 得到保持 1% 所需的小数位
+        // 使用 math.min(6, ...) 确保索引不越界，且数值极小时输出 "0.000000"
+        int p_idx = decimalPlaces >= 0 ? decimalPlaces : int(math.max(0, math.min(6, math.ceil(2 - math.log10(absVal)))))
+        // B. 从预缓存数组中获取模板
+        string pattern = array.get(f_patterns, p_idx)
+        // C. 拼接符号并执行格式化
+        // 使用 absVal 格式化确保符号位由我们手动精确控制
+        string sign =   val < 0 ? "-" : ""
+        sign        :=  val > 0 and addPlus ? "+" : sign
+        result := sign + str.format(pattern, absVal)
+    result
+//#endregion // Fstring
+
 //#region // fundingRate
 export FundingRate(simple int fundingHoursInterval = 8) =>
     simple int fundingHoursInterval_seconds = fundingHoursInterval * 60 * 60
@@ -104,18 +158,21 @@ isHigherTimeframeValid(simple string HigherTimeframe)=>
     [higherTimeframeValid, higherTimeframe]
 [higherTimeframeValid, higherTimeframe] = isHigherTimeframeValid(HigherTimeframe)
 
-// 下面三个函数只能复制使用
-
+// 注意: 面函数只能复制使用
 HigherTimeframeEMA(float val, simple int higherBarN, simple string higherTimeframe)=>
     simple float alpha = 2.0 / (higherBarN + 1)
     float higherTimeframeEMA = ta.ema(val, higherBarN)
     float last_ema = request.security(syminfo.tickerid, higherTimeframe, higherTimeframeEMA[1], lookahead = barmerge.lookahead_on)
     val * alpha + last_ema * (1-alpha)
+
+// 注意: 面函数只能复制使用
 HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
     float higherTimeframe_N1_SMA = ta.sma(val, higherBarN-1)
     float valN1SUM = (higherBarN-1)*higherTimeframe_N1_SMA
     float last_N1_valN1SUM = request.security(syminfo.tickerid, higherTimeframe, valN1SUM[1], lookahead = barmerge.lookahead_on)
     (val + last_N1_valN1SUM)/higherBarN
+
+// 注意: 面函数只能复制使用
 HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimeframe)=>
     float higherTimeframe_N1_WMA = ta.wma(val, higherBarN-1)
     float valN1WSUM = 0.5 * higherBarN * (higherBarN-1) * higherTimeframe_N1_WMA
@@ -131,70 +188,9 @@ plot(higherWMA, 'higherWMA', display = display.none)
 
 //#endregion // HigherTimeframe
 
-//#region // Fstring
-
-// int  decimalPlaces  = input.int(-1, 'decimalPlaces', display =display.none, tooltip= 'if < 0 , automatically')   
-// bool addPlus        = input.bool(false, 'addPlus', display=display.none)
-
-// @function 动态精度格式化工具
-// 特性: 
-// 1. 自动计算精度（1%相对精度） 
-// 2. 强制显示 +/- 符号 
-// 3. 预缓存模式提升性能 
-// 4. 稳健处理极小值
-// ——————————————————————————————————————————————————————————————————————————————————————
-// 全局初始化格式化模板数组
-// const string[] f_patterns = array.from(
-//      "{0,number,0}",            // p_idx 0: 整数
-//      "{0,number,0.0}",          // p_idx 1: 1位小数
-//      "{0,number,0.00}",         // p_idx 2: 2位小数
-//      "{0,number,0.000}",        // p_idx 3: 3位小数
-//      "{0,number,0.0000}",       // p_idx 4: 4位小数
-//      "{0,number,0.00000}",      // p_idx 5: 5位小数
-//      "{0,number,0.000000}"      // p_idx 6: 6位小数
-//      )
-// @param val - 输入数值
-// @param decimalPlaces - 小数位数，当值<0时默认自动计算
-// @param addPlus - 是否强制显示 +/- 符号，默认不强制显示
-// @returns - 格式化后的字符串
-export Fstring(float val, simple int decimalPlaces = -1, simple bool addPlus = false) =>
-    string[] f_patterns = array.from(
-         "{0,number,0}",            // p_idx 0: 整数
-         "{0,number,0.0}",          // p_idx 1: 1位小数
-         "{0,number,0.00}",         // p_idx 2: 2位小数
-         "{0,number,0.000}",        // p_idx 3: 3位小数
-         "{0,number,0.0000}",       // p_idx 4: 4位小数
-         "{0,number,0.00000}",      // p_idx 5: 5位小数
-         "{0,number,0.000000}"      // p_idx 6: 6位小数
-         )
-    string result = ""
-    float absVal = math.abs(val)
-    if na(val)
-        result := "NaN"
-    else if absVal == 0
-        // 显式处理 0，避免 math.log10 报错，并提供基础对齐格式
-        result := "+0"
-    else
-        // A. 计算精度索引：基于 1% 相对精度原则
-        // math.log10 获取数量级，2 - log10 得到保持 1% 所需的小数位
-        // 使用 math.min(6, ...) 确保索引不越界，且数值极小时输出 "0.000000"
-        int p_idx = decimalPlaces >= 0 ? decimalPlaces : int(math.max(0, math.min(6, math.ceil(2 - math.log10(absVal)))))
-        // B. 从预缓存数组中获取模板
-        string pattern = array.get(f_patterns, p_idx)
-        // C. 拼接符号并执行格式化
-        // 使用 absVal 格式化确保符号位由我们手动精确控制
-        string sign =   val < 0 ? "-" : ""
-        sign        :=  val > 0 and addPlus ? "+" : sign
-        result := sign + str.format(pattern, absVal)
-    result
-
-// alert(Fstring(close, decimalPlaces, addPlus) , alert.freq_all)
-
-//#endregion // Fstring
-
-
 //#region // WKRSI
-// @function - get WKRSI; 注意: 这个函数只能复制使用, 不能export
+// 注意: 这个函数只能复制使用, 不能export
+// @function - get WKRSI
 // @param N - rsi period
 // @param timeframe - rsi timeframe
 // @returns - wkRSI
@@ -224,7 +220,7 @@ WKRSI(simple int N, simple string timeframe) =>
 //#endregion // WKRSI
 
 //#region // RHOAB
-RHOAB(float closeA, closeB, simple int overBarsN) =>
+export RHOAB(float closeA, float closeB, simple int overBarsN) =>
     float   retA        =  (closeA - closeA[1]) / closeA[1]
     float   retB        =  (closeB - closeB[1]) / closeB[1]
     bool    isAup       =  retA > 0
