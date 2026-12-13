@@ -16,21 +16,17 @@ isHigherTimeframeValid(simple string HigherTimeframe)=>
     [higherTimeframeValid, higherTimeframe, higherMultiAsChart]
 [higherTimeframeValid, higherTimeframe, higherMultiAsChart] = isHigherTimeframeValid(HigherTimeframe)
 
-float sma_volume = ta.sma(volume, higherBarN)
-float ema_volume = ta.ema(volume, higherBarN)
-float wma_volume = ta.wma(volume, higherBarN)
 
-float higher_1_sma_volume = request.security(syminfo.tickerid, higherTimeframe, sma_volume[1], lookahead = barmerge.lookahead_on)
-float higher_1_ema_volume = request.security(syminfo.tickerid, higherTimeframe, ema_volume[1], lookahead = barmerge.lookahead_on)
-float higher_1_wma_volume = request.security(syminfo.tickerid, higherTimeframe, wma_volume[1], lookahead = barmerge.lookahead_on)
+MA = input.string("EMAshare", options = ['SMAshare', 'EMAshare', 'WMAshare'])
+float ma_volume = switch MA
+    'SMAshare' => ta.sma(volume, higherBarN)
+    'EMAshare' => ta.ema(volume, higherBarN)
+    'WMAshare' => ta.wma(volume, higherBarN)
 
-float higher_1_sma_volume_share = higher_1_sma_volume / higherMultiAsChart
-float higher_1_ema_volume_share = higher_1_ema_volume / higherMultiAsChart
-float higher_1_wma_volume_share = higher_1_wma_volume / higherMultiAsChart
+float higher_1_ma_volume = request.security(syminfo.tickerid, higherTimeframe, ma_volume[1], lookahead = barmerge.lookahead_on)
 
-plot(higher_1_sma_volume_share, "higher_1_sma_share", color = color.red    , style = plot.style_stepline )
-plot(higher_1_ema_volume_share, "higher_1_ema_share", color = color.green  , style = plot.style_stepline )
-plot(higher_1_wma_volume_share, "higher_1_wma_share", color = color.blue   , style = plot.style_stepline )
+float higher_1_ma_volume_share = higher_1_ma_volume / higherMultiAsChart
 
 
+plot(higher_1_ma_volume_share, "ma_share", color = color.yellow, style = plot.style_stepline )
 

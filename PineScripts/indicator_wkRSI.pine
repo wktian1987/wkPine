@@ -12,7 +12,7 @@ midColor = input.color(color.blue, display=display.none)
 simple string rsiTimeFrame = RsiTimeFrame == 'asChart' ? timeframe.main_period : RsiTimeFrame
 
 //#region // WKRSI
-// @function - get WKRSI; 注意: 这个函数只能复制使用, 不能export
+// @function - get WKRSI, 注意: 这个函数只能复制使用, 不能export
 // @param N - rsi period
 // @param timeframe - rsi timeframe
 // @returns - wkRSI
@@ -47,9 +47,8 @@ color_wkRSI := wkRSI > upColorLimit ? upColor : color_wkRSI
 color_wkRSI := wkRSI < dnColorLimit ? dnColor : color_wkRSI
 plot(wkRSI, 'wkRSI', color_wkRSI , precision = 2)
 
-float stdRSI = ta.rsi(close, rsiPeriodN)
-color color_stdRSI = midColor
-color_stdRSI := stdRSI > upColorLimit ? upColor : color_stdRSI
-color_stdRSI := stdRSI < dnColorLimit ? dnColor : color_stdRSI
-plot(stdRSI, 'stdRSI', color_stdRSI , precision = 2)
-
+float chartRSI = ta.rsi(close, rsiPeriodN)
+color color_chartRSI = midColor
+color_chartRSI := chartRSI > upColorLimit ? upColor : color_chartRSI
+color_chartRSI := chartRSI < dnColorLimit ? dnColor : color_chartRSI
+plot(chartRSI, 'chartRSI', color_chartRSI , precision = 2)

@@ -1,22 +1,35 @@
 //@version=6
 indicator("RHOAB")
 
+import Victortian1987/wkFunctions/12 as wkFunc
+
 string BaseAsset_symbol  =  input.symbol("CRYPTO:BTCUSD" , "BaseAsset_symbol " , group = "symbols", display = display.none)
 
-OverBarsN = input.int  (0, display = display.none , tooltip = "用于计算相对价格的bar数, <=0 表示使用天数计算"   )
-OverDaysN = input.float(7, display = display.none , active = OverBarsN <= 0                                 )
-GetBarNbyDays(simple float OverDaysN) =>
-    if OverDaysN <= 0
-        runtime.error("OverDaysN must be greater than 0")
-    simple int dayNtoSeconds        = math.ceil(OverDaysN * 24 * 60 * 60)
-    simple int thisTimeFrameSeconds = timeframe.in_seconds() 
-    simple int overBarsN = math.ceil(dayNtoSeconds/thisTimeFrameSeconds)
-    overBarsN
-simple int overBarsN = OverBarsN > 0 ? OverBarsN : GetBarNbyDays(OverDaysN)
+higherBarN      = input.int(200, 'higherBarN')
+HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '8H', '1D', '2D', '1W'])
+isHigherTimeframeValid(simple string HigherTimeframe)=>
+    simple string higherTimeframe = switch HigherTimeframe
+        '30M'        => '30'
+        '1H'         => '60'
+        '2H'         => '120'
+        '3H'         => '180'
+        '4H'         => '240'
+        '8H'         => '480'
+        '1D'         => '1D'
+        '2D'         => '2D'
+        '1W'         => '1W'
+        'asChart'    => timeframe.main_period
+    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
+    simple int chartTimeFrameSeconds  = timeframe.in_seconds()
+    if higherTimeframeSeconds < chartTimeFrameSeconds
+        runtime.error('higherTimeframeSeconds < chartTimeFrameSeconds')
+    simple bool higherTimeframeValid = not (higherTimeframeSeconds < chartTimeFrameSeconds)
+    [higherTimeframeValid, higherTimeframe]
+[higherTimeframeValid, higherTimeframe] = isHigherTimeframeValid(HigherTimeframe)
 
-RHOAB(float openA, closeA, openB, closeB, simple int overBarsN) =>
-    float   retA        =  (closeA - openA) / openA
-    float   retB        =  (closeB - openB) / openB
+RHOAB(float closeA, closeB, simple int overBarsN) =>
+    float   retA        =  (closeA - closeA[1]) / closeA[1]
+    float   retB        =  (closeB - closeB[1]) / closeB[1]
     bool    isAup       =  retA > 0
     bool    isAdn       =  retA < 0
     bool    isBup       =  retB > 0
@@ -55,8 +68,25 @@ RHOAB(float openA, closeA, openB, closeB, simple int overBarsN) =>
 
 [baseAsset_open, baseAsset_close] =  request.security(BaseAsset_symbol, timeframe.main_period, [open, close])
 
-[rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] = 
- RHOAB(open, close, baseAsset_open, baseAsset_close, overBarsN)
+[rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] = RHOAB(close, baseAsset_close, higherBarN)
+
+if higherTimeframe != timeframe.main_period
+    [_rhoA2B, _rhoAup2B, _rhoAdn2B, _rhoB2A, _rhoBup2A, _rhoBdn2A, _A2B, _Aup2B, _Adn2B, _B2A, _Bup2A, _Bdn2A] = 
+     request.security(syminfo.tickerid, higherTimeframe, [rhoA2B[1], rhoAup2B[1], rhoAdn2B[1], rhoB2A[1], rhoBup2A[1], rhoBdn2A[1], A2B[1], Aup2B[1], Adn2B[1], B2A[1], Bup2A[1], Bdn2A[1]], lookahead = barmerge.lookahead_on)
+    rhoA2B      := _rhoA2B
+    rhoAup2B    := _rhoAup2B
+    rhoAdn2B    := _rhoAdn2B
+    rhoB2A      := _rhoB2A
+    rhoBup2A    := _rhoBup2A
+    rhoBdn2A    := _rhoBdn2A
+    A2B         := _A2B
+    Aup2B       := _Aup2B
+    Adn2B       := _Adn2B
+    B2A         := _B2A
+    Bup2A       := _Bup2A
+    Bdn2A       := _Bdn2A
+
+
 
 color color_green   = color.green
 color color_reddd   = color.red
