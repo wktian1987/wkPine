@@ -37,9 +37,33 @@ export PassedProportionOfTimeframe() =>
     float       passedProportionOfTimeframe = passedTimelong / mainPeriodTimelong
     passedProportionOfTimeframe
 
-// @function - get WKEMA
-// @param overBarN - over time bar number
-// @returns - wkEMA
+export WKDCA(float price, simple int overBarN) =>
+    float eachVirtualDollar = 100000
+    float thisVirtualCoins  = eachVirtualDollar / price
+    varip array<float> pastCoinsArray = array.new<float>()
+    if barstate.isnew and array.size(pastCoinsArray) > overBarN-1
+        array.remove(pastCoinsArray, 0)
+    if array.size(pastCoinsArray) > overBarN-1
+        runtime.error('WKDCA(): pastCoinsArray size > overBarN-1')
+    float allCoins = array.sum(pastCoinsArray) + thisVirtualCoins
+    int   realBarN = array.size(pastCoinsArray) + 1
+    float dca = eachVirtualDollar * realBarN / allCoins
+    if barstate.isconfirmed
+        array.push(pastCoinsArray, thisVirtualCoins)
+    dca
+
+export WKSMA(float val, simple int overBarN) =>
+    varip array<float> pastValArray = array.new<float>()
+    if barstate.isnew and array.size(pastValArray) > overBarN-1
+        array.remove(pastValArray, 0)
+    if array.size(pastValArray) > overBarN-1
+        runtime.error('WKSMA(): pastValArray size > overBarN-1')
+    int currentLength = array.size(pastValArray) + 1
+    float wkSMA = (array.sum(pastValArray) + val) / currentLength
+    if barstate.isconfirmed
+        array.push(pastValArray, val)
+    wkSMA
+
 export WKEMA(float val, simple int overBarN) =>
     simple float alpha = 2.0 / (overBarN + 1)
     var wkEMA = val
@@ -158,21 +182,21 @@ isHigherTimeframeValid(simple string HigherTimeframe)=>
     [higherTimeframeValid, higherTimeframe]
 [higherTimeframeValid, higherTimeframe] = isHigherTimeframeValid(HigherTimeframe)
 
-// 注意: 面函数只能复制使用
+// 注意: 下面函数只能复制使用
 HigherTimeframeEMA(float val, simple int higherBarN, simple string higherTimeframe)=>
     simple float alpha = 2.0 / (higherBarN + 1)
     float higherTimeframeEMA = ta.ema(val, higherBarN)
     float last_ema = request.security(syminfo.tickerid, higherTimeframe, higherTimeframeEMA[1], lookahead = barmerge.lookahead_on)
     val * alpha + last_ema * (1-alpha)
 
-// 注意: 面函数只能复制使用
+// 注意: 下面函数只能复制使用
 HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
     float higherTimeframe_N1_SMA = ta.sma(val, higherBarN-1)
     float valN1SUM = (higherBarN-1)*higherTimeframe_N1_SMA
     float last_N1_valN1SUM = request.security(syminfo.tickerid, higherTimeframe, valN1SUM[1], lookahead = barmerge.lookahead_on)
     (val + last_N1_valN1SUM)/higherBarN
 
-// 注意: 面函数只能复制使用
+// 注意: 下面函数只能复制使用
 HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimeframe)=>
     float higherTimeframe_N1_WMA = ta.wma(val, higherBarN-1)
     float valN1WSUM = 0.5 * higherBarN * (higherBarN-1) * higherTimeframe_N1_WMA
