@@ -203,12 +203,25 @@ HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimefra
     float last_N1_valN1WSUM = request.security(syminfo.tickerid, higherTimeframe, valN1WSUM[1], lookahead = barmerge.lookahead_on)
     (higherBarN * val + last_N1_valN1WSUM) / (0.5 * higherBarN * (higherBarN + 1) )
 
+// 注意: 下面函数只能复制使用
+HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimeframe)=>
+    float eachVirtualDollar = 100000
+    float higherTimeframe_N1_DCA        =  WKDCA(price, higherBarN-1)
+    float last_N1_DCA = request.security(syminfo.tickerid, higherTimeframe, higherTimeframe_N1_DCA[1], lookahead = barmerge.lookahead_on)
+    float higherTimeframe_N1_allFund    =  (higherBarN-1) * eachVirtualDollar
+    float higherTimeframe_N1_allCoins   =  higherTimeframe_N1_allFund / last_N1_DCA
+    float currentBarCoins = eachVirtualDollar / price
+    higherBarN * eachVirtualDollar / (higherTimeframe_N1_allCoins + currentBarCoins)
+
+
 float higherEMA = HigherTimeframeEMA(close, higherBarN, higherTimeframe)
 plot(higherEMA, 'higherEMA', display = display.none)
 float higherSMA = HigherTimeframeSMA(close, higherBarN, higherTimeframe)
 plot(higherSMA, 'higherSMA', display = display.none)
 float higherWMA = HigherTimeframeWMA(close, higherBarN, higherTimeframe)
 plot(higherWMA, 'higherWMA', display = display.none)
+float higherDCA = HigherTimeframeDCA(close, higherBarN, higherTimeframe)
+plot(higherDCA, 'higherDCA', display = display.none)
 
 //#endregion // HigherTimeframe
 
