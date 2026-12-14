@@ -213,7 +213,6 @@ HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimef
     float currentBarCoins = eachVirtualDollar / price
     higherBarN * eachVirtualDollar / (higherTimeframe_N1_allCoins + currentBarCoins)
 
-
 float higherEMA = HigherTimeframeEMA(close, higherBarN, higherTimeframe)
 plot(higherEMA, 'higherEMA', display = display.none)
 float higherSMA = HigherTimeframeSMA(close, higherBarN, higherTimeframe)
