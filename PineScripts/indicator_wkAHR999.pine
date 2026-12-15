@@ -2,24 +2,13 @@
 
 indicator("wkAHR999")
 
+import Victortian1987/wkFunctions/17 as wkFunc
+
 overBarN = input.int(200)
 
-WKDCA(float price, simple int overBarN) =>
-    float eachVirtualDollar = 100000
-    float thisVirtualCoins  = eachVirtualDollar / price
-    varip array<float> pastCoinsArray = array.new<float>()
-    if barstate.isnew and array.size(pastCoinsArray) > overBarN-1
-        array.remove(pastCoinsArray, 0)
-    if array.size(pastCoinsArray) > overBarN-1
-        runtime.error('WKDCA(): pastCoinsArray size > overBarN-1')
-    float allCoins = array.sum(pastCoinsArray) + thisVirtualCoins
-    int   realBarN = array.size(pastCoinsArray) + 1
-    float dca = eachVirtualDollar * realBarN / allCoins
-    if barstate.isconfirmed
-        array.push(pastCoinsArray, thisVirtualCoins)
-    [dca, realBarN]
-    
-[dca, realBarN] = WKDCA(close, overBarN)
+
+
+float dca = wkFunc.WKDCA(close, overBarN)
 
 simple int t0      = timestamp("2009-01-03")
 float ageDays = (time - t0) / 86400000.0
@@ -34,9 +23,6 @@ float ahr999   = ratioDca * ratioG
 
 if timeframe.in_seconds() != 86400
     runtime.error('AHR999 only support day timeframe')
-if realBarN != 200
-    // runtime.error('AHR999 only support 200 day overBarN')
-    ahr999 := na
 
 plot(ahr999 , 'ahr999' , precision = 4)
 plot(dca    , 'dca'  , display = display.none)
