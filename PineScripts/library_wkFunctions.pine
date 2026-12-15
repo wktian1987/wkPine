@@ -39,17 +39,17 @@ export PassedProportionOfTimeframe() =>
 
 export WKDCA(float price, simple int overBarN) =>
     float eachVirtualDollar = 100000
-    float thisVirtualCoins  = eachVirtualDollar / price
-    varip array<float> pastCoinsArray = array.new<float>()
-    if barstate.isnew and array.size(pastCoinsArray) > overBarN-1
-        array.remove(pastCoinsArray, 0)
-    if array.size(pastCoinsArray) > overBarN-1
-        runtime.error('WKDCA(): pastCoinsArray size > overBarN-1')
-    float allCoins = array.sum(pastCoinsArray) + thisVirtualCoins
-    int   realBarN = array.size(pastCoinsArray) + 1
-    float dca = eachVirtualDollar * realBarN / allCoins
+    varip array<float> higherTimeframeCoinsArray = array.new<float>()
+    float currentBarCoins = eachVirtualDollar / price
+    if array.size(higherTimeframeCoinsArray) == 0
+        array.push(higherTimeframeCoinsArray, currentBarCoins)
+    if array.size(higherTimeframeCoinsArray) > 0
+        array.set(higherTimeframeCoinsArray, array.size(higherTimeframeCoinsArray)-1, currentBarCoins)
+    float dca = array.size(higherTimeframeCoinsArray) != overBarN ? na : overBarN * eachVirtualDollar / array.sum(higherTimeframeCoinsArray)
     if barstate.isconfirmed
-        array.push(pastCoinsArray, thisVirtualCoins)
+        array.push(higherTimeframeCoinsArray, currentBarCoins)
+        if array.size(higherTimeframeCoinsArray) > overBarN
+            array.remove(higherTimeframeCoinsArray, 0)
     dca
 
 export WKSMA(float val, simple int overBarN) =>
@@ -161,33 +161,35 @@ export FundingRate(simple int fundingHoursInterval = 8) =>
 
 //#region // HigherTimeframe
 higherBarN      = input.int(200, 'higherBarN')
-HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '8H', '1D', '2D', '1W'])
-isHigherTimeframeValid(simple string HigherTimeframe)=>
+HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
+HigherTimeframeValid(simple string HigherTimeframe) =>
     simple string higherTimeframe = switch HigherTimeframe
         '30M'        => '30'
         '1H'         => '60'
         '2H'         => '120'
         '3H'         => '180'
         '4H'         => '240'
+        '5H'         => '300'
         '8H'         => '480'
+        '12H'        => '720'
         '1D'         => '1D'
         '2D'         => '2D'
         '1W'         => '1W'
         'asChart'    => timeframe.main_period
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     simple int chartTimeFrameSeconds  = timeframe.in_seconds()
-    if higherTimeframeSeconds < chartTimeFrameSeconds
-        runtime.error('higherTimeframeSeconds < chartTimeFrameSeconds')
-    simple bool higherTimeframeValid = not (higherTimeframeSeconds < chartTimeFrameSeconds)
-    [higherTimeframeValid, higherTimeframe]
-[higherTimeframeValid, higherTimeframe] = isHigherTimeframeValid(HigherTimeframe)
-
-// 注意: 下面函数只能复制使用
-HigherTimeframeEMA(float val, simple int higherBarN, simple string higherTimeframe)=>
-    simple float alpha = 2.0 / (higherBarN + 1)
-    float higherTimeframeEMA = ta.ema(val, higherBarN)
-    float last_ema = request.security(syminfo.tickerid, higherTimeframe, higherTimeframeEMA[1], lookahead = barmerge.lookahead_on)
-    val * alpha + last_ema * (1-alpha)
+    simple bool higherTimeframeValid  = switch
+        higherTimeframeSeconds < chartTimeFrameSeconds                                      => false
+        higherTimeframeSeconds % chartTimeFrameSeconds != 0                                 => false
+        (86400 % higherTimeframeSeconds != 0) and (higherTimeframeSeconds % 86400 != 0)     => false
+        =>  true
+    if not higherTimeframeValid
+        runtime.error('HigherTimeframe not valid')
+    higherTimeframe
+simple string higherTimeframe = HigherTimeframeValid(HigherTimeframe)
+CurrentOnHigherTimeframeClose(higherTimeframe) =>
+    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
+    time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
 
 // 注意: 下面函数只能复制使用
 HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
@@ -195,6 +197,13 @@ HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimefra
     float valN1SUM = (higherBarN-1)*higherTimeframe_N1_SMA
     float last_N1_valN1SUM = request.security(syminfo.tickerid, higherTimeframe, valN1SUM[1], lookahead = barmerge.lookahead_on)
     (val + last_N1_valN1SUM)/higherBarN
+
+// 注意: 下面函数只能复制使用
+HigherTimeframeEMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+    simple float alpha = 2.0 / (higherBarN + 1)
+    float higherTimeframeEMA = ta.ema(val, higherBarN)
+    float last_ema = request.security(syminfo.tickerid, higherTimeframe, higherTimeframeEMA[1], lookahead = barmerge.lookahead_on)
+    val * alpha + last_ema * (1-alpha)
 
 // 注意: 下面函数只能复制使用
 HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimeframe)=>
@@ -213,10 +222,71 @@ HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimef
     float currentBarCoins = eachVirtualDollar / price
     higherBarN * eachVirtualDollar / (higherTimeframe_N1_allCoins + currentBarCoins)
 
-float higherEMA = HigherTimeframeEMA(close, higherBarN, higherTimeframe)
-plot(higherEMA, 'higherEMA', display = display.none)
+// 下面函数可以export, 但是可能会出现积累有效K线不足的情况
+// 谨慎使用
+export HigherTimeframeSMA2(float val, simple int higherBarN, simple string higherTimeframe)=>
+    varip array<float> higherTimeframeValArray = array.new<float>()
+    if array.size(higherTimeframeValArray) == 0
+        array.push(higherTimeframeValArray, val)
+    if array.size(higherTimeframeValArray) > 0
+        array.set(higherTimeframeValArray, array.size(higherTimeframeValArray)-1, val)
+    float sma = array.size(higherTimeframeValArray) != higherBarN ? na : array.sum(higherTimeframeValArray) / array.size(higherTimeframeValArray)
+    bool currentOnHigherTimeframeClose = CurrentOnHigherTimeframeClose(higherTimeframe)
+    if barstate.isconfirmed and currentOnHigherTimeframeClose
+        array.push(higherTimeframeValArray, val)
+        if array.size(higherTimeframeValArray) > higherBarN
+            array.remove(higherTimeframeValArray, 0)
+    sma
+
+export HigherTimeframeEMA2(float val, simple int higherBarN, simple string higherTimeframe)=>
+    simple float alpha = 2.0 / (higherBarN + 1)
+    varip int   validHigher   = 0
+    varip float lastHigherEMA = val
+    float ema = val * alpha + lastHigherEMA * (1-alpha)
+    bool currentOnHigherTimeframeClose = CurrentOnHigherTimeframeClose(higherTimeframe)
+    if barstate.isconfirmed and currentOnHigherTimeframeClose
+        lastHigherEMA   := ema
+        validHigher     += 1
+    ema := validHigher > higherBarN ? ema : na
+    ema
+
+export HigherTimeframeWMA2(float val, simple int higherBarN, simple string higherTimeframe)=>
+    varip array<float> higherTimeframeValArray = array.new<float>()
+    if array.size(higherTimeframeValArray) == 0
+        array.push(higherTimeframeValArray, val)
+    if array.size(higherTimeframeValArray) > 0
+        array.set(higherTimeframeValArray, array.size(higherTimeframeValArray)-1, val)
+    float wSum = 0
+    for i = 0 to array.size(higherTimeframeValArray) -1
+        wSum += array.get(higherTimeframeValArray, i) * (i+1)
+    float wma = array.size(higherTimeframeValArray) != higherBarN ? na : wSum / (higherBarN * (higherBarN+1) / 2)
+    bool currentOnHigherTimeframeClose = CurrentOnHigherTimeframeClose(higherTimeframe)
+    if barstate.isconfirmed and currentOnHigherTimeframeClose
+        array.push(higherTimeframeValArray, val)
+        if array.size(higherTimeframeValArray) > higherBarN
+            array.remove(higherTimeframeValArray, 0)
+    wma
+
+export HigherTimeframeDCA2(float price, simple int higherBarN, simple string higherTimeframe)=>
+    float eachVirtualDollar = 100000
+    varip array<float> higherTimeframeCoinsArray = array.new<float>()
+    float currentBarCoins = eachVirtualDollar / price
+    if array.size(higherTimeframeCoinsArray) == 0
+        array.push(higherTimeframeCoinsArray, currentBarCoins)
+    if array.size(higherTimeframeCoinsArray) > 0
+        array.set(higherTimeframeCoinsArray, array.size(higherTimeframeCoinsArray)-1, currentBarCoins)
+    float dca = array.size(higherTimeframeCoinsArray) != higherBarN ? na : higherBarN * eachVirtualDollar / array.sum(higherTimeframeCoinsArray)
+    bool currentOnHigherTimeframeClose = CurrentOnHigherTimeframeClose(higherTimeframe)
+    if barstate.isconfirmed and currentOnHigherTimeframeClose
+        array.push(higherTimeframeCoinsArray, currentBarCoins)
+        if array.size(higherTimeframeCoinsArray) > higherBarN
+            array.remove(higherTimeframeCoinsArray, 0)
+    dca
+
 float higherSMA = HigherTimeframeSMA(close, higherBarN, higherTimeframe)
 plot(higherSMA, 'higherSMA', display = display.none)
+float higherEMA = HigherTimeframeEMA(close, higherBarN, higherTimeframe)
+plot(higherEMA, 'higherEMA', display = display.none)
 float higherWMA = HigherTimeframeWMA(close, higherBarN, higherTimeframe)
 plot(higherWMA, 'higherWMA', display = display.none)
 float higherDCA = HigherTimeframeDCA(close, higherBarN, higherTimeframe)
