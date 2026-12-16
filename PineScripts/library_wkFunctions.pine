@@ -38,18 +38,18 @@ export PassedProportionOfTimeframe() =>
     passedProportionOfTimeframe
 
 export WKDCA(float price, simple int overBarN) =>
-    float eachVirtualDollar = 100000
-    varip array<float> higherTimeframeCoinsArray = array.new<float>()
+    simple float eachVirtualDollar = 100000
+    varip array<float> coinsArray = array.new<float>()
     float currentBarCoins = eachVirtualDollar / price
-    if array.size(higherTimeframeCoinsArray) == 0
-        array.push(higherTimeframeCoinsArray, currentBarCoins)
-    if array.size(higherTimeframeCoinsArray) > 0
-        array.set(higherTimeframeCoinsArray, array.size(higherTimeframeCoinsArray)-1, currentBarCoins)
-    float dca = array.size(higherTimeframeCoinsArray) != overBarN ? na : overBarN * eachVirtualDollar / array.sum(higherTimeframeCoinsArray)
+    if array.size(coinsArray) == 0
+        array.push(coinsArray, currentBarCoins)
+    if array.size(coinsArray) > 0
+        array.set(coinsArray, array.size(coinsArray)-1, currentBarCoins)
+    float dca = array.size(coinsArray) != overBarN ? na : overBarN * eachVirtualDollar / array.sum(coinsArray)
     if barstate.isconfirmed
-        array.push(higherTimeframeCoinsArray, currentBarCoins)
-        if array.size(higherTimeframeCoinsArray) > overBarN
-            array.remove(higherTimeframeCoinsArray, 0)
+        array.push(coinsArray, currentBarCoins)
+        if array.size(coinsArray) > overBarN
+            array.remove(coinsArray, 0)
     dca
 
 export WKSMA(float val, simple int overBarN) =>
@@ -214,7 +214,7 @@ HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimefra
 
 // 注意: 下面函数只能复制使用
 HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimeframe)=>
-    float eachVirtualDollar = 100000
+    simple float eachVirtualDollar = 100000
     float higherTimeframe_N1_DCA        =  WKDCA(price, higherBarN-1)
     float last_N1_DCA = request.security(syminfo.tickerid, higherTimeframe, higherTimeframe_N1_DCA[1], lookahead = barmerge.lookahead_on)
     float higherTimeframe_N1_allFund    =  (higherBarN-1) * eachVirtualDollar
@@ -268,7 +268,7 @@ export HigherTimeframeWMA2(float val, simple int higherBarN, simple string highe
     wma
 
 export HigherTimeframeDCA2(float price, simple int higherBarN, simple string higherTimeframe)=>
-    float eachVirtualDollar = 100000
+    simple float eachVirtualDollar = 100000
     varip array<float> higherTimeframeCoinsArray = array.new<float>()
     float currentBarCoins = eachVirtualDollar / price
     if array.size(higherTimeframeCoinsArray) == 0
