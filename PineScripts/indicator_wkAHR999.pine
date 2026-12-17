@@ -6,8 +6,6 @@ import Victortian1987/wkFunctions/17 as wkFunc
 
 overBarN = input.int(200)
 
-
-
 float dca = wkFunc.WKDCA(close, overBarN)
 
 simple int t0      = timestamp("2009-01-03")

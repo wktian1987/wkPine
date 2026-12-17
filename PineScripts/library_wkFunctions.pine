@@ -181,7 +181,7 @@ HigherTimeframeValid(simple string HigherTimeframe) =>
     simple bool higherTimeframeValid  = switch
         higherTimeframeSeconds < chartTimeFrameSeconds                                      => false
         higherTimeframeSeconds % chartTimeFrameSeconds != 0                                 => false
-        (86400 % higherTimeframeSeconds != 0) and (higherTimeframeSeconds % 86400 != 0)     => false
+        // (86400 % higherTimeframeSeconds != 0) and (higherTimeframeSeconds % 86400 != 0)     => false
         =>  true
     if not higherTimeframeValid
         runtime.error('HigherTimeframe not valid')

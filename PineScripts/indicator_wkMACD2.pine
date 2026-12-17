@@ -1,0 +1,91 @@
+//@version = 6
+indicator('wkMACD2')
+
+import Victortian1987/wkFunctions/18 as wkFunc
+
+FromSource  = input.string('SMA',  options=['EMA', 'SMA', 'DCA', 'WMA'])
+ToSource    = input.string('EMA',  options=['EMA', 'SMA', 'DCA', 'WMA'])
+higherBarN      = input.int(200, 'higherBarN')
+HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
+HigherTimeframeValid(simple string HigherTimeframe) =>
+    simple string higherTimeframe = switch HigherTimeframe
+        '30M'        => '30'
+        '1H'         => '60'
+        '2H'         => '120'
+        '3H'         => '180'
+        '4H'         => '240'
+        '5H'         => '300'
+        '8H'         => '480'
+        '12H'        => '720'
+        '1D'         => '1D'
+        '2D'         => '2D'
+        '1W'         => '1W'
+        'asChart'    => timeframe.main_period
+    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
+    simple int chartTimeFrameSeconds  = timeframe.in_seconds()
+    simple bool higherTimeframeValid  = switch
+        higherTimeframeSeconds < chartTimeFrameSeconds                                      => false
+        higherTimeframeSeconds % chartTimeFrameSeconds != 0                                 => false
+        // (86400 % higherTimeframeSeconds != 0) and (higherTimeframeSeconds % 86400 != 0)     => false
+        =>  true
+    if not higherTimeframeValid
+        runtime.error('HigherTimeframe not valid')
+    higherTimeframe
+simple string higherTimeframe = HigherTimeframeValid(HigherTimeframe)
+CurrentOnHigherTimeframeClose(higherTimeframe) =>
+    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
+    time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
+
+// 注意: 下面函数只能复制使用
+HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+    float higherTimeframe_N1_SMA = ta.sma(val, higherBarN-1)
+    float valN1SUM = (higherBarN-1)*higherTimeframe_N1_SMA
+    float last_N1_valN1SUM = request.security(syminfo.tickerid, higherTimeframe, valN1SUM[1], lookahead = barmerge.lookahead_on)
+    (val + last_N1_valN1SUM)/higherBarN
+
+// 注意: 下面函数只能复制使用
+HigherTimeframeEMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+    simple float alpha = 2.0 / (higherBarN + 1)
+    float higherTimeframeEMA = ta.ema(val, higherBarN)
+    float last_ema = request.security(syminfo.tickerid, higherTimeframe, higherTimeframeEMA[1], lookahead = barmerge.lookahead_on)
+    val * alpha + last_ema * (1-alpha)
+
+// 注意: 下面函数只能复制使用
+HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+    float higherTimeframe_N1_WMA = ta.wma(val, higherBarN-1)
+    float valN1WSUM = 0.5 * higherBarN * (higherBarN-1) * higherTimeframe_N1_WMA
+    float last_N1_valN1WSUM = request.security(syminfo.tickerid, higherTimeframe, valN1WSUM[1], lookahead = barmerge.lookahead_on)
+    (higherBarN * val + last_N1_valN1WSUM) / (0.5 * higherBarN * (higherBarN + 1) )
+
+// 注意: 下面函数只能复制使用
+HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimeframe)=>
+    simple float eachVirtualDollar = 100000
+    float higherTimeframe_N1_DCA        =  wkFunc.WKDCA(price, higherBarN-1)
+    float last_N1_DCA = request.security(syminfo.tickerid, higherTimeframe, higherTimeframe_N1_DCA[1], lookahead = barmerge.lookahead_on)
+    float higherTimeframe_N1_allFund    =  (higherBarN-1) * eachVirtualDollar
+    float higherTimeframe_N1_allCoins   =  higherTimeframe_N1_allFund / last_N1_DCA
+    float currentBarCoins = eachVirtualDollar / price
+    higherBarN * eachVirtualDollar / (higherTimeframe_N1_allCoins + currentBarCoins)
+
+
+float fromMA = switch FromSource
+    'EMA' => HigherTimeframeEMA(close, higherBarN, higherTimeframe)
+    'SMA' => HigherTimeframeSMA(close, higherBarN, higherTimeframe)
+    'DCA' => HigherTimeframeDCA(close, higherBarN, higherTimeframe)
+    'WMA' => HigherTimeframeWMA(close, higherBarN, higherTimeframe)
+    =>       HigherTimeframeSMA(close, higherBarN, higherTimeframe)
+
+float toMA = switch ToSource
+    'EMA' => HigherTimeframeEMA(close, higherBarN, higherTimeframe)
+    'SMA' => HigherTimeframeSMA(close, higherBarN, higherTimeframe)
+    'DCA' => HigherTimeframeDCA(close, higherBarN, higherTimeframe)
+    'WMA' => HigherTimeframeWMA(close, higherBarN, higherTimeframe)
+    =>       HigherTimeframeEMA(close, higherBarN, higherTimeframe)
+
+float macd   = toMA - fromMA
+float signal = HigherTimeframeEMA(macd, higherBarN, higherTimeframe)
+float hist   = macd - signal
+
+plot(hist, "Hist", hist >= 0 ? color.green : color.red, style = plot.style_columns)
+plot(macd, "macd", macd > 0 ? color.green : color.red)
+plot(signal, "signal", color.yellow)

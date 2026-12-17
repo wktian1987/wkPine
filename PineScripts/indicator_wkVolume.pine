@@ -3,30 +3,46 @@ indicator("wkVOL")
 
 plot(volume, 'volume', close > close[1] ?color.green :color.red, style=plot.style_columns)
 
+
 higherBarN      = input.int(200, 'higherBarN')
-HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30', '60', '240', '1D', '1W'])
-isHigherTimeframeValid(simple string HigherTimeframe)=>
-    simple string higherTimeframe = HigherTimeframe == 'asChart' ? timeframe.main_period : HigherTimeframe
+HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
+HigherTimeframeValid(simple string HigherTimeframe) =>
+    simple string higherTimeframe = switch HigherTimeframe
+        '30M'        => '30'
+        '1H'         => '60'
+        '2H'         => '120'
+        '3H'         => '180'
+        '4H'         => '240'
+        '5H'         => '300'
+        '8H'         => '480'
+        '12H'        => '720'
+        '1D'         => '1D'
+        '2D'         => '2D'
+        '1W'         => '1W'
+        'asChart'    => timeframe.main_period
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     simple int chartTimeFrameSeconds  = timeframe.in_seconds()
+    simple bool higherTimeframeValid  = switch
+        higherTimeframeSeconds < chartTimeFrameSeconds                                      => false
+        higherTimeframeSeconds % chartTimeFrameSeconds != 0                                 => false
+        // (86400 % higherTimeframeSeconds != 0) and (higherTimeframeSeconds % 86400 != 0)     => false
+        =>  true
+    if not higherTimeframeValid
+        runtime.error('HigherTimeframe not valid')
     simple float higherMultiAsChart = higherTimeframeSeconds / chartTimeFrameSeconds
-    if higherTimeframeSeconds < chartTimeFrameSeconds
-        runtime.error('higherTimeframeSeconds < chartTimeFrameSeconds')
-    simple bool higherTimeframeValid = not (higherTimeframeSeconds < chartTimeFrameSeconds)
-    [higherTimeframeValid, higherTimeframe, higherMultiAsChart]
-[higherTimeframeValid, higherTimeframe, higherMultiAsChart] = isHigherTimeframeValid(HigherTimeframe)
+    [higherTimeframe, higherMultiAsChart]
+[higherTimeframe, higherMultiAsChart] = HigherTimeframeValid(HigherTimeframe)
 
-
-MA = input.string("EMAshare", options = ['SMAshare', 'EMAshare', 'WMAshare'])
-float ma_volume = switch MA
+MA = input.string("EMAshare", options = ['SMAshare', 'EMAshare', 'WMAshare'], display=display.none)
+float volumeMA = switch MA
     'SMAshare' => ta.sma(volume, higherBarN)
     'EMAshare' => ta.ema(volume, higherBarN)
     'WMAshare' => ta.wma(volume, higherBarN)
 
-float higher_1_ma_volume = request.security(syminfo.tickerid, higherTimeframe, ma_volume[1], lookahead = barmerge.lookahead_on)
+float higher_1_volumeMA = request.security(syminfo.tickerid, higherTimeframe, volumeMA[1], lookahead = barmerge.lookahead_on)
 
-float higher_1_ma_volume_share = higher_1_ma_volume / higherMultiAsChart
+float higher_1_volumeMA_share = higher_1_volumeMA / higherMultiAsChart
 
 
-plot(higher_1_ma_volume_share, "ma_share", color = color.yellow, style = plot.style_stepline )
+plot(higher_1_volumeMA_share, "vlmMA", color = color.yellow, style = plot.style_stepline )
 

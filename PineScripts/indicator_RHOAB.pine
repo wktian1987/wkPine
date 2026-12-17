@@ -1,33 +1,43 @@
 //@version=6
 indicator("RHOAB")
 
-import Victortian1987/wkFunctions/13 as wkFunc
+import Victortian1987/wkFunctions/18 as wkFunc
 
 string BaseAsset_symbol  =  input.symbol("CRYPTO:BTCUSD" , "BaseAsset_symbol " , group = "symbols", display = display.none)
 
 higherBarN      = input.int(200, 'higherBarN')
-HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '8H', '1D', '2D', '1W'])
-isHigherTimeframeValid(simple string HigherTimeframe)=>
+HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
+HigherTimeframeValid(simple string HigherTimeframe) =>
     simple string higherTimeframe = switch HigherTimeframe
         '30M'        => '30'
         '1H'         => '60'
         '2H'         => '120'
         '3H'         => '180'
         '4H'         => '240'
+        '5H'         => '300'
         '8H'         => '480'
+        '12H'        => '720'
         '1D'         => '1D'
         '2D'         => '2D'
         '1W'         => '1W'
         'asChart'    => timeframe.main_period
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     simple int chartTimeFrameSeconds  = timeframe.in_seconds()
-    if higherTimeframeSeconds < chartTimeFrameSeconds
-        runtime.error('higherTimeframeSeconds < chartTimeFrameSeconds')
-    simple bool higherTimeframeValid = not (higherTimeframeSeconds < chartTimeFrameSeconds)
-    [higherTimeframeValid, higherTimeframe]
-[higherTimeframeValid, higherTimeframe] = isHigherTimeframeValid(HigherTimeframe)
+    simple bool higherTimeframeValid  = switch
+        higherTimeframeSeconds < chartTimeFrameSeconds                                      => false
+        higherTimeframeSeconds % chartTimeFrameSeconds != 0                                 => false
+        // (86400 % higherTimeframeSeconds != 0) and (higherTimeframeSeconds % 86400 != 0)     => false
+        =>  true
+    if not higherTimeframeValid
+        runtime.error('HigherTimeframe not valid')
+    higherTimeframe
+simple string higherTimeframe = HigherTimeframeValid(HigherTimeframe)
+// CurrentOnHigherTimeframeClose(higherTimeframe) =>
+//     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
+//     time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
 
-[baseAsset_open, baseAsset_close] =  request.security(BaseAsset_symbol, timeframe.main_period, [open, close])
+
+baseAsset_close =  request.security(BaseAsset_symbol, timeframe.main_period, close)
 
 [rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] = wkFunc.RHOAB(close, baseAsset_close, higherBarN)
 
@@ -46,8 +56,6 @@ if higherTimeframe != timeframe.main_period
     B2A         := _B2A
     Bup2A       := _Bup2A
     Bdn2A       := _Bdn2A
-
-
 
 color color_green   = color.green
 color color_reddd   = color.red
