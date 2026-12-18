@@ -3,10 +3,8 @@ indicator('wkMACD2')
 
 import Victortian1987/wkFunctions/18 as wkFunc
 
-FromSource  = input.string('SMA',  options=['EMA', 'SMA', 'DCA', 'WMA'])
-ToSource    = input.string('EMA',  options=['EMA', 'SMA', 'DCA', 'WMA'])
-higherBarN      = input.int(200, 'higherBarN')
-HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
+higherBarN      = input.int(21, 'higherBarN')
+HigherTimeframe = input.string('1D', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
 HigherTimeframeValid(simple string HigherTimeframe) =>
     simple string higherTimeframe = switch HigherTimeframe
         '30M'        => '30'
@@ -67,14 +65,14 @@ HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimef
     float currentBarCoins = eachVirtualDollar / price
     higherBarN * eachVirtualDollar / (higherTimeframe_N1_allCoins + currentBarCoins)
 
-
+FromSource  = input.string('DCA',  options=['SMA', 'DCA'] ) // , display = display.none)
+ToSource    = input.string('EMA',  options=['EMA', 'WMA'] ) // , display = display.none)
 float fromMA = switch FromSource
     'EMA' => HigherTimeframeEMA(close, higherBarN, higherTimeframe)
     'SMA' => HigherTimeframeSMA(close, higherBarN, higherTimeframe)
     'DCA' => HigherTimeframeDCA(close, higherBarN, higherTimeframe)
     'WMA' => HigherTimeframeWMA(close, higherBarN, higherTimeframe)
     =>       HigherTimeframeSMA(close, higherBarN, higherTimeframe)
-
 float toMA = switch ToSource
     'EMA' => HigherTimeframeEMA(close, higherBarN, higherTimeframe)
     'SMA' => HigherTimeframeSMA(close, higherBarN, higherTimeframe)
