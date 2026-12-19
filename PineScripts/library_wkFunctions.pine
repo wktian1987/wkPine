@@ -17,6 +17,16 @@ library("wkFunctions", overlay = true)
 //                          "basecurrency: "   + syminfo.basecurrency  + '\n' +
 //                          "currency: "       + syminfo.currency      + '\n\n'
 
+export IsInFullRealTimeBar() =>
+    var int thisScriptStartTime  =  timenow
+    var int thisScriptStartBarX  =  na
+    if na(thisScriptStartBarX) and barstate.isrealtime
+        thisScriptStartBarX  := bar_index
+    int     passedRunningTime       = barstate.isrealtime ? timenow - thisScriptStartTime : na
+    bool    isInFullRealTimeBar     = barstate.isrealtime and bar_index > thisScriptStartBarX
+    [isInFullRealTimeBar, passedRunningTime]
+// [isInFullRealTimeBar, passedRunningTime] = IsInFullRealTimeBar()
+
 export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     varip float latestValidVal = na
     bool pass_minVal = na(minVal) ? true : val > minVal
@@ -178,15 +188,15 @@ HigherTimeframeValid(simple string HigherTimeframe) =>
         'asChart'    => timeframe.main_period
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     simple int chartTimeFrameSeconds  = timeframe.in_seconds()
+    simple int higherTimeframeMulti   = higherTimeframeSeconds / chartTimeFrameSeconds
     simple bool higherTimeframeValid  = switch
-        higherTimeframeSeconds < chartTimeFrameSeconds                                      => false
-        higherTimeframeSeconds % chartTimeFrameSeconds != 0                                 => false
-        // (86400 % higherTimeframeSeconds != 0) and (higherTimeframeSeconds % 86400 != 0)     => false
-        =>  true
+        higherTimeframeSeconds < chartTimeFrameSeconds          =>  false
+        higherTimeframeSeconds % chartTimeFrameSeconds != 0     =>  false
+        =>                                                          true
     if not higherTimeframeValid
         runtime.error('HigherTimeframe not valid')
-    higherTimeframe
-simple string higherTimeframe = HigherTimeframeValid(HigherTimeframe)
+    [higherTimeframe, higherTimeframeMulti]
+[higherTimeframe, higherTimeframeMulti] = HigherTimeframeValid(HigherTimeframe)
 CurrentOnHigherTimeframeClose(higherTimeframe) =>
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )

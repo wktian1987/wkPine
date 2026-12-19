@@ -1,0 +1,85 @@
+//@version=6
+indicator("higherTimeframeChange")
+
+higherBarN      = input.int(200, 'higherBarN')
+HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
+HigherTimeframeValid(simple string HigherTimeframe) =>
+    simple string higherTimeframe = switch HigherTimeframe
+        '30M'        => '30'
+        '1H'         => '60'
+        '2H'         => '120'
+        '3H'         => '180'
+        '4H'         => '240'
+        '5H'         => '300'
+        '8H'         => '480'
+        '12H'        => '720'
+        '1D'         => '1D'
+        '2D'         => '2D'
+        '1W'         => '1W'
+        'asChart'    => timeframe.main_period
+    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
+    simple int chartTimeFrameSeconds  = timeframe.in_seconds()
+    simple int higherTimeframeMulti   = higherTimeframeSeconds / chartTimeFrameSeconds
+    simple bool higherTimeframeValid  = switch
+        higherTimeframeSeconds < chartTimeFrameSeconds          =>  false
+        higherTimeframeSeconds % chartTimeFrameSeconds != 0     =>  false
+        =>                                                          true
+    if not higherTimeframeValid
+        runtime.error('HigherTimeframe not valid')
+    [higherTimeframe, higherTimeframeMulti]
+[higherTimeframe, higherTimeframeMulti] = HigherTimeframeValid(HigherTimeframe)
+CurrentOnHigherTimeframeClose(higherTimeframe) =>
+    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
+    time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
+
+simple int overBarN = higherBarN * higherTimeframeMulti
+
+// 注意: 下面函数只能复制使用
+HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+    float higherTimeframe_N1_SMA = ta.sma(val, higherBarN-1)
+    float valN1SUM = (higherBarN-1)*higherTimeframe_N1_SMA
+    float last_N1_valN1SUM = request.security(syminfo.tickerid, higherTimeframe, valN1SUM[1], lookahead = barmerge.lookahead_on)
+    (val + last_N1_valN1SUM)/higherBarN
+
+// 注意: 下面函数只能复制使用
+HigherTimeframeEMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+    simple float alpha = 2.0 / (higherBarN + 1)
+    float higherTimeframeEMA = ta.ema(val, higherBarN)
+    float last_ema = request.security(syminfo.tickerid, higherTimeframe, higherTimeframeEMA[1], lookahead = barmerge.lookahead_on)
+    val * alpha + last_ema * (1-alpha)
+
+// 注意: 下面函数只能复制使用
+HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+    float higherTimeframe_N1_WMA = ta.wma(val, higherBarN-1)
+    float valN1WSUM = 0.5 * higherBarN * (higherBarN-1) * higherTimeframe_N1_WMA
+    float last_N1_valN1WSUM = request.security(syminfo.tickerid, higherTimeframe, valN1WSUM[1], lookahead = barmerge.lookahead_on)
+    (higherBarN * val + last_N1_valN1WSUM) / (0.5 * higherBarN * (higherBarN + 1) )
+
+
+bool isHigherTimeframeClose = barstate.isconfirmed and CurrentOnHigherTimeframeClose(higherTimeframe)
+
+varip float lastHigherTimeframeClose    = na
+varip float thisHigherTimeframeHigh     = na
+varip float thisHigherTimeframeLow      = na
+if isHigherTimeframeClose
+    lastHigherTimeframeClose    := close
+    thisHigherTimeframeHigh     := close
+    thisHigherTimeframeLow      := close
+if high > thisHigherTimeframeHigh
+    thisHigherTimeframeHigh     := high
+if low < thisHigherTimeframeLow
+    thisHigherTimeframeLow      := low
+
+float higherTimeframeBarChange = math.max(thisHigherTimeframeHigh - thisHigherTimeframeLow                  ,
+                                          math.abs(thisHigherTimeframeHigh  - lastHigherTimeframeClose )    ,
+                                          math.abs(lastHigherTimeframeClose - thisHigherTimeframeLow   )    ) / lastHigherTimeframeClose
+float higherTimeframeChange    = (close - lastHigherTimeframeClose) / lastHigherTimeframeClose
+plot(higherTimeframeBarChange * 100 , 'highBarChange' , format=format.percent , display=display.none)
+plot(higherTimeframeChange    * 100 , 'highChange'    , format=format.percent , display=display.none)
+
+float barChange = math.max(high - low                   ,
+                           math.abs(high - close[1])    ,
+                           math.abs(close[1] - low)     ) / close[1] // >=0
+float higherTimeframeBarChangeEMA = HigherTimeframeEMA(barChange, higherBarN, higherTimeframe)
+plot(higherTimeframeBarChangeEMA*100, 'highBarChangeEMA', format = format.percent , display=display.none)
+
