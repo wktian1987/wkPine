@@ -16,6 +16,7 @@ IsInFullRealTimeBar() =>
     int     passedRunningTime       = barstate.isrealtime ? timenow - thisScriptStartTime : na
     bool    isInFullRealTimeBar     = barstate.isrealtime and bar_index > thisScriptStartBarX
     [isInFullRealTimeBar, passedRunningTime]
+// [isInFullRealTimeBar, passedRunningTime] = wkFunc.IsInFullRealTimeBar()
 [isInFullRealTimeBar, passedRunningTime] = IsInFullRealTimeBar()
 
 // 计算 WaveUpChg, WaveDnChg
@@ -94,8 +95,8 @@ plot(avg_dn_chg, "avg_dn_chg", avg_chg_color, style = plot.style_stepline , prec
 float waveUpChg  =  WaveUpChg > 0 ?      WaveUpChg : wkFunc.LatestValidValue(ta.ema(avg_up_chg, overBarN) )
 float waveDnChg  =  WaveDnChg > 0 ? -1 * WaveDnChg : wkFunc.LatestValidValue(ta.ema(avg_dn_chg, overBarN) )
 color waveChg_color = math.abs(WaveUpChg) > math.abs(WaveDnChg) ? color.green : color.red 
-plot(WaveUpChg, "WaveUpChg", waveChg_color, style = plot.style_stepline , precision = 4 , display = display.none)
-plot(WaveDnChg, "WaveDnChg", waveChg_color, style = plot.style_stepline , precision = 4 , display = display.none)
+plot(waveUpChg, "waveUpChg", waveChg_color, style = plot.style_stepline , precision = 4 , display = display.none)
+plot(waveDnChg, "waveDnChg", waveChg_color, style = plot.style_stepline , precision = 4 , display = display.none)
 
 
 

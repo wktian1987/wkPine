@@ -32,8 +32,6 @@ CurrentOnHigherTimeframeClose(higherTimeframe) =>
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
 
-simple int overBarN = higherBarN * higherTimeframeMulti
-
 // 注意: 下面函数只能复制使用
 HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
     float higherTimeframe_N1_SMA = ta.sma(val, higherBarN-1)
