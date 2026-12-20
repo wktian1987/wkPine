@@ -291,12 +291,6 @@ float  roundHgh_1  =  ta.highest(high ,  effectiveOverTimeBarN-1)
 float  roundLow_1  =   ta.lowest(low  ,  effectiveOverTimeBarN-1)
 // GetThisBarHghLow(array<float> thisBarPrices, int priceIndex) => 
 
-
-
-
-
-
-
 if na(roundHgh)
     roundHgh := high
 if na(roundLow)
@@ -313,7 +307,8 @@ float basicHghToBuy   =  BasicHghToBuy  > 0 ? BasicHghToBuy  : roundHgh
 float basicLowToSell  =  BasicLowToSell > 0 ? BasicLowToSell : roundLow
 
 
-// 计算 Adn2B 实际上只在计算币做U本位本金时有用
+// 计算 Adn2B 
+// 实际上只在计算币做U本位本金时有用
 
 // 获取收益率数据
 float retFR = ta.change(fundingRate) / fundingRate[1]

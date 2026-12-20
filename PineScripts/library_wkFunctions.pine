@@ -1,7 +1,8 @@
 //@version=6
 
-// @description - myFunctions
-library("wkFunctions", overlay = true)
+// @description - wkFunc
+
+library("wkFunctions")
 
 // syminfo: 
 // tickerid: BINANCE:BTCUSDT.P
@@ -17,6 +18,43 @@ library("wkFunctions", overlay = true)
 //                          "basecurrency: "   + syminfo.basecurrency  + '\n' +
 //                          "currency: "       + syminfo.currency      + '\n\n'
 
+
+// 模拟历史bar的价格时间数组
+// 最好只在 not barstate.isrealtime 时使用
+// 实时bar不必模拟
+export GetThisBarPriceArrays(float MinChgPct = 0.001) =>
+    array<float> barPrices  =  array.new<float>()
+    float priceTraceLength = 2 * (high-low) - math.abs(close-open)
+    float minChgPct = math.min(MinChgPct, priceTraceLength / open / 10)
+    float eachStep  = open * minChgPct
+    float targetStop = open
+    array.push(barPrices , targetStop)
+    float stop_1 = close > open ? low  : high
+    int traceSign_01 = close > open ? -1 :  1
+    targetStop += traceSign_01 * eachStep
+    while close > open ? targetStop > stop_1 : targetStop < stop_1
+        array.push(barPrices, targetStop)
+        targetStop += traceSign_01 * eachStep
+    targetStop := stop_1
+    array.push(barPrices, targetStop)
+    int traceSign_12 = close > open ?  1 : -1
+    targetStop += traceSign_12 * eachStep
+    float stop_2 = close > open ? high : low
+    while close > open ? (targetStop < stop_2) : (targetStop > stop_2)
+        array.push(barPrices, targetStop)
+        targetStop += traceSign_12 * eachStep
+    targetStop := stop_2
+    array.push(barPrices, targetStop)
+    int traceSign_23 = traceSign_01
+    targetStop += traceSign_23 * eachStep
+    while close > open ? targetStop > close : targetStop < close
+        array.push(barPrices, targetStop)
+        targetStop += traceSign_23 * eachStep
+    targetStop := close
+    array.push(barPrices, targetStop)
+    barPrices
+// array<float> thisBarPrices = wkFunc.GetThisBarPriceArrays(0.001)
+
 export IsInFullRealTimeBar() =>
     var int thisScriptStartTime  =  timenow
     var int thisScriptStartBarX  =  na
@@ -25,7 +63,7 @@ export IsInFullRealTimeBar() =>
     int     passedRunningTime       = barstate.isrealtime ? timenow - thisScriptStartTime : na
     bool    isInFullRealTimeBar     = barstate.isrealtime and bar_index > thisScriptStartBarX
     [isInFullRealTimeBar, passedRunningTime]
-// [isInFullRealTimeBar, passedRunningTime] = IsInFullRealTimeBar()
+// [isInFullRealTimeBar, passedRunningTime] = wkFunc.IsInFullRealTimeBar()
 
 export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     varip float latestValidVal = na
@@ -34,6 +72,7 @@ export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     if not na(val) and pass_minVal and pass_maxVal
         latestValidVal := val
     latestValidVal
+// float latestValidVal = wkFunc.LatestValidValue(val, minVal, maxVal)
 
 export BarNbyDays(simple float dayN) =>
     simple int dayNtoSeconds        = math.ceil(dayN * 24 * 60 * 60)
@@ -172,7 +211,7 @@ export FundingRate(simple int fundingHoursInterval = 8) =>
 //#region // HigherTimeframe
 higherBarN      = input.int(200, 'higherBarN')
 HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
-HigherTimeframeValid(simple string HigherTimeframe) =>
+HigherTimeframeValid(simple int higherBarN, simple string HigherTimeframe) =>
     simple string higherTimeframe = switch HigherTimeframe
         '30M'        => '30'
         '1H'         => '60'
@@ -188,15 +227,16 @@ HigherTimeframeValid(simple string HigherTimeframe) =>
         'asChart'    => timeframe.main_period
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     simple int chartTimeFrameSeconds  = timeframe.in_seconds()
-    simple int higherTimeframeMulti   = higherTimeframeSeconds / chartTimeFrameSeconds
     simple bool higherTimeframeValid  = switch
         higherTimeframeSeconds < chartTimeFrameSeconds          =>  false
         higherTimeframeSeconds % chartTimeFrameSeconds != 0     =>  false
         =>                                                          true
     if not higherTimeframeValid
         runtime.error('HigherTimeframe not valid')
-    [higherTimeframe, higherTimeframeMulti]
-[higherTimeframe, higherTimeframeMulti] = HigherTimeframeValid(HigherTimeframe)
+    simple int higherTimeframeMulti = math.round(higherTimeframeSeconds / chartTimeFrameSeconds)
+    simple int overBarN             = higherTimeframeMulti * higherBarN
+    [higherTimeframe, overBarN]
+[higherTimeframe, overBarN] = HigherTimeframeValid(higherBarN, HigherTimeframe)
 CurrentOnHigherTimeframeClose(higherTimeframe) =>
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
@@ -274,7 +314,7 @@ export HigherTimeframeRMA2(float val, simple int higherBarN, simple string highe
     float rma = val * alpha + lastHigherRMA * (1-alpha)
     bool currentOnHigherTimeframeClose = CurrentOnHigherTimeframeClose(higherTimeframe)
     if barstate.isconfirmed and currentOnHigherTimeframeClose
-        lastHigherRMA   := ema
+        lastHigherRMA   := rma
         validHigher     += 1
     rma := validHigher > higherBarN ? rma : na
     rma
@@ -316,6 +356,8 @@ float higherSMA = HigherTimeframeSMA(close, higherBarN, higherTimeframe)
 plot(higherSMA, 'higherSMA', display = display.none)
 float higherEMA = HigherTimeframeEMA(close, higherBarN, higherTimeframe)
 plot(higherEMA, 'higherEMA', display = display.none)
+float higherRMA = HigherTimeframeRMA(close, higherBarN, higherTimeframe)
+plot(higherRMA, 'higherRMA', display = display.none)
 float higherWMA = HigherTimeframeWMA(close, higherBarN, higherTimeframe)
 plot(higherWMA, 'higherWMA', display = display.none)
 float higherDCA = HigherTimeframeDCA(close, higherBarN, higherTimeframe)

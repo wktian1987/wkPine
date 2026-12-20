@@ -1,32 +1,53 @@
 //@version=6
 indicator("waveUpDn")
 
-import Victortian1987/wkFunctions/18 as wkFunc
+import Victortian1987/wkFunctions/21 as wkFunc
 
-overBarN        = input.int(100, 'overBarN', display = display.none)
-minWavePercent  = 0.01 * input.float(1, 'MinWavePercent(%)', display = display.none)
-WaveUpChg       = 0.01 * input.float(1, 'WaveUpChg(%)'     , display = display.none)
-WaveDnChg       = 0.01 * input.float(1, 'WaveDnChg(%)'     , display = display.none)
+overBarN        =         input.int  (100  , 'overBarN'         , display = display.none)
+MinWaveChg      =  0.01 * input.float(1    , 'MinWavePercent(%)', display = display.none)
+MinWaveUpChg    =  0.01 * input.float(1    , 'WaveUpChg(%)'     , display = display.none)
+MinWaveDnChg    =  0.01 * input.float(1    , 'WaveDnChg(%)'     , display = display.none)
 
-IsInFullRealTimeBar() =>
-    var int thisScriptStartTime  =  timenow
-    var int thisScriptStartBarX  =  na
-    if na(thisScriptStartBarX) and barstate.isrealtime
-        thisScriptStartBarX  := bar_index
-    int     passedRunningTime       = barstate.isrealtime ? timenow - thisScriptStartTime : na
-    bool    isInFullRealTimeBar     = barstate.isrealtime and bar_index > thisScriptStartBarX
-    [isInFullRealTimeBar, passedRunningTime]
-// [isInFullRealTimeBar, passedRunningTime] = wkFunc.IsInFullRealTimeBar()
-[isInFullRealTimeBar, passedRunningTime] = IsInFullRealTimeBar()
+simple float minWaveUpChg = math.max(   nz(MinWaveChg),    nz(MinWaveUpChg) )
+simple float minWaveDnChg = math.min(-1*nz(MinWaveChg), -1*nz(MinWaveDnChg) )
+
+[isInFullRealTimeBar, passedRunningTime] = wkFunc.IsInFullRealTimeBar()
+
+
+
+
+
+
 
 // 计算 WaveUpChg, WaveDnChg
 var bool  isUpLastRcd = close > open
 var bool  isDnLastRcd = close < open
 var float chngLastRcd = switch
-    isUpLastRcd =>      minWavePercent
-    isDnLastRcd => -1 * minWavePercent
+    isUpLastRcd =>      MinWaveChg
+    isDnLastRcd => -1 * MinWaveChg
     =>                  0
-var float rcdOpen  = open
+
+
+array<float> thisBarPrices = wkFunc.GetThisBarPriceArrays(0.001)
+
+varip float  rcdOpen  = open
+varip float _rcdOpen  = na
+varip bool   onUp     = false
+varip bool   onDn     = false
+
+float thisChange = 0
+if not barstate.isrealtime
+    for i = 0 to array.size(thisBarPrices) - 1
+        float thisPrice = array.get(thisBarPrices, i)
+        thisChange := (thisPrice - rcdOpen) / rcdOpen
+        if thisChange > minWaveUpChg
+            onUp        := true
+            onDn        := false
+            _rcdOpen    := thisPrice
+
+        // if thisChange > minWaveUpChg or thisChange < minWaveDnChg
+
+
 
 var float thisBarHigh = high
 var float thisBarLow  = low
@@ -45,7 +66,6 @@ bool  isUpToThisClose = crtTrendChange > 0
 bool  isDnToThisClose = crtTrendChange < 0
 
 bool repeatLastChgTrend = (isUpToThisClose and isUpLastRcd) or (isDnToThisClose and isDnLastRcd)
-float thisChange = na
 bool  removeLastRcd = false
 if repeatLastChgTrend
     thisChange          :=  crtTrendChange + chngLastRcd
@@ -54,7 +74,7 @@ if repeatLastChgTrend
     chngLastRcd         :=  thisChange
 
 int  diffBarAsOne  = 0
-if not repeatLastChgTrend and math.abs(crtTrendChange) > minWavePercent
+if not repeatLastChgTrend and math.abs(crtTrendChange) > MinWaveChg
     diffBarAsOne        :=  1
     isUpLastRcd         :=  isUpToThisClose
     thisChange          :=  crtTrendChange
