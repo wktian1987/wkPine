@@ -478,16 +478,16 @@ ValueUpDn(float val, float lastPeakVal, float lastRcdVal, bool lastIsUp, bool la
 export WaveUpDnChange(simple int overBarN, float minWaveUpChg, float minWaveDnChg)=>
     varip array<float> upChangeArray = array.new<float>()
     varip array<float> dnChangeArray = array.new<float>()
+    varip float avgUpChg =  na
+    varip float avgDnChg =  na
     varip float lastPeakPrice   = open
     varip float lastRcdPrice    = open
     varip bool  lastIsUp        = false
     varip bool  lastIsDn        = false
-    varip bool halfRealTimeBarHandled = false
-    [isInFullRealTimeBar, passedRunningTime] = IsInFullRealTimeBar()
-    if not barstate.isrealtime or (not isInFullRealTimeBar and not halfRealTimeBarHandled)
-        if not isInFullRealTimeBar and barstate.isrealtime
-            halfRealTimeBarHandled := true
+    if barstate.isconfirmed
         array<float> thisBarOLHCArray   = MakeThisBarOLHCArray ()
+        bool upChangeArrayUpdated = false
+        bool dnChangeArrayUpdated = false
         for i = 0 to array.size(thisBarOLHCArray) - 1
             float thisPrice = array.get(thisBarOLHCArray, i)
             [repeatUp, repeatDn, newRcdPrice, updateChange, newUp, newDn, newPeakPrice, newChange] = 
@@ -497,49 +497,35 @@ export WaveUpDnChange(simple int overBarN, float minWaveUpChg, float minWaveDnCh
                 lastIsDn        := false
                 lastPeakPrice   := newPeakPrice
                 array.push(upChangeArray, newChange)
+                upChangeArrayUpdated := true
             if newDn
                 lastIsUp        := false
                 lastIsDn        := true
                 lastPeakPrice   := newPeakPrice
                 array.push(dnChangeArray, newChange)
+                dnChangeArrayUpdated := true
             if repeatUp
                 lastRcdPrice := newRcdPrice
                 array.set(upChangeArray, array.size(upChangeArray) - 1, updateChange)
+                upChangeArrayUpdated := true
             if repeatDn
                 lastRcdPrice := newRcdPrice
                 array.set(dnChangeArray, array.size(dnChangeArray) - 1, updateChange)
-    if isInFullRealTimeBar or halfRealTimeBarHandled
-        float thisPrice = close
-        [repeatUp, repeatDn, newRcdPrice, updateChange, newUp, newDn, newPeakPrice, newChange] = 
-           ValueUpDn(thisPrice, lastPeakPrice, lastRcdPrice, lastIsUp, lastIsDn, minWaveUpChg, minWaveDnChg)
-        if newUp
-            lastIsUp        := true
-            lastIsDn        := false
-            lastPeakPrice   := newPeakPrice
-            array.push(upChangeArray, newChange)
-        if newDn
-            lastIsUp        := false
-            lastIsDn        := true
-            lastPeakPrice   := newPeakPrice
-            array.push(dnChangeArray, newChange)
-        if repeatUp
-            lastRcdPrice := newRcdPrice
-            array.set(upChangeArray, array.size(upChangeArray) - 1, updateChange)
-        if repeatDn
-            lastRcdPrice := newRcdPrice
-            array.set(dnChangeArray, array.size(dnChangeArray) - 1, updateChange)
-    simple int changeArrayMaxSize = overBarN
-    if array.size(upChangeArray) > changeArrayMaxSize
-        array.shift(upChangeArray)
-    if array.size(dnChangeArray) > changeArrayMaxSize
-        array.shift(dnChangeArray)
-    // int upSize = array.size(upChangeArray)
-    // int dnSize = array.size(dnChangeArray)
-    float avg_up_chg = array.avg(upChangeArray)
-    float avg_dn_chg = array.avg(dnChangeArray)
-    float waveUpChg  =  ta.ema(avg_up_chg, overBarN)
-    float waveDnChg  =  ta.ema(avg_dn_chg, overBarN)
-    [avg_up_chg, avg_dn_chg, waveUpChg, waveDnChg]
+                dnChangeArrayUpdated := true
+        simple int changeArrayMaxSize = overBarN
+        if array.size(upChangeArray) > changeArrayMaxSize
+            array.shift(upChangeArray)
+            upChangeArrayUpdated := true
+        if array.size(dnChangeArray) > changeArrayMaxSize
+            array.shift(dnChangeArray)
+            dnChangeArrayUpdated := true
+        if upChangeArrayUpdated
+            avgUpChg :=  array.avg(upChangeArray)
+        if dnChangeArrayUpdated
+            avgDnChg :=  array.avg(dnChangeArray)
+    float waveUpChg  =  ta.ema(avgUpChg, overBarN)
+    float waveDnChg  =  ta.ema(avgDnChg, overBarN)
+    [avgUpChg, avgDnChg, waveUpChg, waveDnChg]
 
 //#endregion // waveUpDn
 
