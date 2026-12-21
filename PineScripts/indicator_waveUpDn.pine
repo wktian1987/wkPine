@@ -1,0 +1,25 @@
+//@version=6
+indicator("waveUpDn")
+
+import Victortian1987/wkFunctions/23 as wkFunc
+
+overBarN        =         input.int  (100  , 'overBarN'         , display = display.none)
+MinWaveChg      =  0.01 * input.float(1    , 'MinWavePercent(%)', display = display.none)
+MinWaveUpChg    =  0.01 * input.float(1    , 'WaveUpChg(%)'     , display = display.none)
+MinWaveDnChg    =  0.01 * input.float(1    , 'WaveDnChg(%)'     , display = display.none)
+
+simple float minWaveUpChg = math.max(   nz(MinWaveChg) ,    nz(MinWaveUpChg) )
+simple float minWaveDnChg = math.min(-1*nz(MinWaveChg) , -1*nz(MinWaveDnChg) )
+
+[avg_up_chg, avg_dn_chg, waveUpChg, waveDnChg] = wkFunc.WaveUpDnChange(overBarN, minWaveUpChg, minWaveDnChg)
+
+color avg_chg_color = math.abs(avg_up_chg) > math.abs(avg_dn_chg) ? color.green : color.red 
+plot(avg_up_chg*100, "avg_up_chg", avg_chg_color, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(avg_dn_chg*100, "avg_dn_chg", avg_chg_color, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+color waveChg_color = math.abs(waveUpChg) > math.abs(waveDnChg) ? color.green : color.red 
+plot(waveUpChg*100, "waveUpChg", waveChg_color, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(waveDnChg*100, "waveDnChg", waveChg_color, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+
+
+
+

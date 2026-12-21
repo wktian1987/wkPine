@@ -22,7 +22,7 @@ library("wkFunctions")
 // 模拟历史bar的价格时间数组
 // 最好只在 not barstate.isrealtime 时使用
 // 实时bar不必模拟
-export GetThisBarPriceArrays(float MinChgPct = 0.001) =>
+export MakeThisBarPriceArray(float MinChgPct = 0.001) =>
     array<float> barPrices  =  array.new<float>()
     float priceTraceLength = 2 * (high-low) - math.abs(close-open)
     float minChgPct = math.min(MinChgPct, priceTraceLength / open / 10)
@@ -53,7 +53,16 @@ export GetThisBarPriceArrays(float MinChgPct = 0.001) =>
     targetStop := close
     array.push(barPrices, targetStop)
     barPrices
-// array<float> thisBarPrices = wkFunc.GetThisBarPriceArrays(0.001)
+// array<float> thisBarPriceArray = wkFunc.MakeThisBarPriceArray(0.001)
+
+export MakeThisBarOLHCArray() =>
+    array<float> barPrices  =  array.new<float>()
+    array.push(barPrices    , open                      )
+    array.push(barPrices    , close > open ? low  : high)
+    array.push(barPrices    , close > open ? high : low )
+    array.push(barPrices    , close                     )
+    barPrices
+// array<float> thisBarOLHCArray = wkFunc.MakeThisBarOLHCArray()
 
 export IsInFullRealTimeBar() =>
     var int thisScriptStartTime  =  timenow
@@ -437,7 +446,100 @@ export RHOAB(float closeA, float closeB, simple int overBarsN) =>
     [rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A]
 //#endregion // RHOAB
 
+//#region // waveUpDn
 
+ValueUpDn(float val, float lastPeakVal, float lastRcdVal, bool lastIsUp, bool lastIsDn, float minWaveUpChg, float minWaveDnChg)=>
+    bool  repeatUp      = false
+    bool  repeatDn      = false
+    float newRcdVal     = na
+    float updateChange  = na
+    if lastIsUp and val > lastRcdVal
+        repeatUp        := true
+        newRcdVal       := val
+        updateChange    := (val - lastPeakVal) / lastPeakVal
+    if lastIsDn and val < lastRcdVal
+        repeatDn        := true
+        newRcdVal       := val
+        updateChange    := (val - lastPeakVal) / lastPeakVal
+    bool  newUp         = false
+    bool  newDn         = false
+    float newPeakVal    = na
+    float newChange     = na
+    if (not lastIsUp) and val > lastRcdVal * (1+minWaveUpChg)
+        newUp           := true
+        newPeakVal    := lastRcdVal
+        newChange       := (val - lastRcdVal) / lastRcdVal
+    if (not lastIsDn) and val < lastRcdVal * (1+minWaveDnChg)
+        newDn           := true
+        newPeakVal      := lastRcdVal
+        newChange       := (val - lastRcdVal) / lastRcdVal
+    [repeatUp, repeatDn, newRcdVal, updateChange, newUp, newDn, newPeakVal, newChange]
 
+export WaveUpDnChange(simple int overBarN, float minWaveUpChg, float minWaveDnChg)=>
+    varip array<float> upChangeArray = array.new<float>()
+    varip array<float> dnChangeArray = array.new<float>()
+    varip float lastPeakPrice   = open
+    varip float lastRcdPrice    = open
+    varip bool  lastIsUp        = false
+    varip bool  lastIsDn        = false
+    varip bool halfRealTimeBarHandled = false
+    [isInFullRealTimeBar, passedRunningTime] = IsInFullRealTimeBar()
+    if not barstate.isrealtime or (not isInFullRealTimeBar and not halfRealTimeBarHandled)
+        if not isInFullRealTimeBar and barstate.isrealtime
+            halfRealTimeBarHandled := true
+        array<float> thisBarOLHCArray   = MakeThisBarOLHCArray ()
+        for i = 0 to array.size(thisBarOLHCArray) - 1
+            float thisPrice = array.get(thisBarOLHCArray, i)
+            [repeatUp, repeatDn, newRcdPrice, updateChange, newUp, newDn, newPeakPrice, newChange] = 
+               ValueUpDn(thisPrice, lastPeakPrice, lastRcdPrice, lastIsUp, lastIsDn, minWaveUpChg, minWaveDnChg)
+            if newUp
+                lastIsUp        := true
+                lastIsDn        := false
+                lastPeakPrice   := newPeakPrice
+                array.push(upChangeArray, newChange)
+            if newDn
+                lastIsUp        := false
+                lastIsDn        := true
+                lastPeakPrice   := newPeakPrice
+                array.push(dnChangeArray, newChange)
+            if repeatUp
+                lastRcdPrice := newRcdPrice
+                array.set(upChangeArray, array.size(upChangeArray) - 1, updateChange)
+            if repeatDn
+                lastRcdPrice := newRcdPrice
+                array.set(dnChangeArray, array.size(dnChangeArray) - 1, updateChange)
+    if isInFullRealTimeBar or halfRealTimeBarHandled
+        float thisPrice = close
+        [repeatUp, repeatDn, newRcdPrice, updateChange, newUp, newDn, newPeakPrice, newChange] = 
+           ValueUpDn(thisPrice, lastPeakPrice, lastRcdPrice, lastIsUp, lastIsDn, minWaveUpChg, minWaveDnChg)
+        if newUp
+            lastIsUp        := true
+            lastIsDn        := false
+            lastPeakPrice   := newPeakPrice
+            array.push(upChangeArray, newChange)
+        if newDn
+            lastIsUp        := false
+            lastIsDn        := true
+            lastPeakPrice   := newPeakPrice
+            array.push(dnChangeArray, newChange)
+        if repeatUp
+            lastRcdPrice := newRcdPrice
+            array.set(upChangeArray, array.size(upChangeArray) - 1, updateChange)
+        if repeatDn
+            lastRcdPrice := newRcdPrice
+            array.set(dnChangeArray, array.size(dnChangeArray) - 1, updateChange)
+    simple int changeArrayMaxSize = overBarN
+    if array.size(upChangeArray) > changeArrayMaxSize
+        array.shift(upChangeArray)
+    if array.size(dnChangeArray) > changeArrayMaxSize
+        array.shift(dnChangeArray)
+    // int upSize = array.size(upChangeArray)
+    // int dnSize = array.size(dnChangeArray)
+    float avg_up_chg = array.avg(upChangeArray)
+    float avg_dn_chg = array.avg(dnChangeArray)
+    float waveUpChg  =  ta.ema(avg_up_chg, overBarN)
+    float waveDnChg  =  ta.ema(avg_dn_chg, overBarN)
+    [avg_up_chg, avg_dn_chg, waveUpChg, waveDnChg]
 
+//#endregion // waveUpDn
 
