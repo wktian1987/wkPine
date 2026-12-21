@@ -23,45 +23,45 @@ library("wkFunctions")
 // 最好只在 not barstate.isrealtime 时使用
 // 实时bar不必模拟
 export MakeThisBarPriceArray(float MinChgPct = 0.001) =>
-    array<float> barPrices  =  array.new<float>()
+    array<float> thisBarPriceArray  =  array.new<float>()
     float priceTraceLength = 2 * (high-low) - math.abs(close-open)
     float minChgPct = math.min(MinChgPct, priceTraceLength / open / 10)
     float eachStep  = open * minChgPct
     float targetStop = open
-    array.push(barPrices , targetStop)
+    array.push(thisBarPriceArray , targetStop)
     float stop_1 = close > open ? low  : high
     int traceSign_01 = close > open ? -1 :  1
     targetStop += traceSign_01 * eachStep
     while close > open ? targetStop > stop_1 : targetStop < stop_1
-        array.push(barPrices, targetStop)
+        array.push(thisBarPriceArray, targetStop)
         targetStop += traceSign_01 * eachStep
     targetStop := stop_1
-    array.push(barPrices, targetStop)
+    array.push(thisBarPriceArray, targetStop)
     int traceSign_12 = close > open ?  1 : -1
     targetStop += traceSign_12 * eachStep
     float stop_2 = close > open ? high : low
     while close > open ? (targetStop < stop_2) : (targetStop > stop_2)
-        array.push(barPrices, targetStop)
+        array.push(thisBarPriceArray, targetStop)
         targetStop += traceSign_12 * eachStep
     targetStop := stop_2
-    array.push(barPrices, targetStop)
+    array.push(thisBarPriceArray, targetStop)
     int traceSign_23 = traceSign_01
     targetStop += traceSign_23 * eachStep
     while close > open ? targetStop > close : targetStop < close
-        array.push(barPrices, targetStop)
+        array.push(thisBarPriceArray, targetStop)
         targetStop += traceSign_23 * eachStep
     targetStop := close
-    array.push(barPrices, targetStop)
-    barPrices
+    array.push(thisBarPriceArray, targetStop)
+    thisBarPriceArray
 // array<float> thisBarPriceArray = wkFunc.MakeThisBarPriceArray(0.001)
 
 export MakeThisBarOLHCArray() =>
-    array<float> barPrices  =  array.new<float>()
-    array.push(barPrices    , open                      )
-    array.push(barPrices    , close > open ? low  : high)
-    array.push(barPrices    , close > open ? high : low )
-    array.push(barPrices    , close                     )
-    barPrices
+    array<float> thisBarOLHCArray  =  array.new<float>()
+    array.push(thisBarOLHCArray    , open                      )
+    array.push(thisBarOLHCArray    , close > open ? low  : high)
+    array.push(thisBarOLHCArray    , close > open ? high : low )
+    array.push(thisBarOLHCArray    , close                     )
+    thisBarOLHCArray
 // array<float> thisBarOLHCArray = wkFunc.MakeThisBarOLHCArray()
 
 export IsInFullRealTimeBar() =>
