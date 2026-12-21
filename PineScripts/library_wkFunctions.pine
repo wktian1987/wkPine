@@ -475,9 +475,11 @@ ValueUpDn(float val, float lastPeakVal, float lastRcdVal, bool lastIsUp, bool la
         newChange       := (val - lastRcdVal) / lastRcdVal
     [repeatUp, repeatDn, newRcdVal, updateChange, newUp, newDn, newPeakVal, newChange]
 
-export WaveUpDnChange(simple int overBarN, float minWaveUpChg, float minWaveDnChg)=>
-    varip array<float> upChangeArray = array.new<float>()
-    varip array<float> dnChangeArray = array.new<float>()
+export WaveUpDnChange(float minWaveUpChg, float minWaveDnChg, simple float toCheckFromNdaysAgo)=>
+    varip array<float> upChangeArray        = array.new<float>()
+    varip array<float> dnChangeArray        = array.new<float>()
+    varip array <int>  upChangeTimeArray    = array.new<int>()
+    varip array <int>  dnChangeTimeArray    = array.new<int>()
     varip float avgUpChg =  na
     varip float avgDnChg =  na
     varip float lastPeakPrice   = open
@@ -496,36 +498,50 @@ export WaveUpDnChange(simple int overBarN, float minWaveUpChg, float minWaveDnCh
                 lastIsUp        := true
                 lastIsDn        := false
                 lastPeakPrice   := newPeakPrice
-                array.push(upChangeArray, newChange)
+                array.push(upChangeArray    , newChange )
+                array.push(upChangeTimeArray, time_close)
                 upChangeArrayUpdated := true
             if newDn
                 lastIsUp        := false
                 lastIsDn        := true
                 lastPeakPrice   := newPeakPrice
-                array.push(dnChangeArray, newChange)
+                array.push(dnChangeArray    , newChange)
+                array.push(dnChangeTimeArray, time_close)
                 dnChangeArrayUpdated := true
             if repeatUp
                 lastRcdPrice := newRcdPrice
-                array.set(upChangeArray, array.size(upChangeArray) - 1, updateChange)
+                array.set(upChangeArray     , array.size(upChangeArray)     - 1, updateChange)
+                array.set(upChangeTimeArray , array.size(upChangeTimeArray) - 1, time_close  )
                 upChangeArrayUpdated := true
             if repeatDn
                 lastRcdPrice := newRcdPrice
-                array.set(dnChangeArray, array.size(dnChangeArray) - 1, updateChange)
+                array.set(dnChangeArray     , array.size(dnChangeArray)     - 1, updateChange)
+                array.set(dnChangeTimeArray , array.size(dnChangeTimeArray) - 1, time_close  )
                 dnChangeArrayUpdated := true
-        simple int changeArrayMaxSize = overBarN
-        if array.size(upChangeArray) > changeArrayMaxSize
+        int removeBeforeTime = time_close - math.ceil(toCheckFromNdaysAgo * 24 * 60 * 60 * 1000)
+        if array.size(upChangeArray) > 1 and array.get(upChangeTimeArray, 0) < removeBeforeTime or 
+           array.size(upChangeArray) > BarNbyDays(toCheckFromNdaysAgo)
             array.shift(upChangeArray)
+            array.shift(upChangeTimeArray)
             upChangeArrayUpdated := true
-        if array.size(dnChangeArray) > changeArrayMaxSize
+        if array.size(dnChangeArray) > 1 and array.get(dnChangeTimeArray, 0) < removeBeforeTime or 
+           array.size(dnChangeArray) > BarNbyDays(toCheckFromNdaysAgo)
             array.shift(dnChangeArray)
+            array.shift(dnChangeTimeArray)
             dnChangeArrayUpdated := true
         if upChangeArrayUpdated
             avgUpChg :=  array.avg(upChangeArray)
         if dnChangeArrayUpdated
             avgDnChg :=  array.avg(dnChangeArray)
-    float waveUpChg  =  ta.ema(avgUpChg, overBarN)
-    float waveDnChg  =  ta.ema(avgDnChg, overBarN)
+    float waveUpChg  =  ta.ema(avgUpChg, BarNbyDays(toCheckFromNdaysAgo))
+    float waveDnChg  =  ta.ema(avgDnChg, BarNbyDays(toCheckFromNdaysAgo))
     [avgUpChg, avgDnChg, waveUpChg, waveDnChg]
 
 //#endregion // waveUpDn
+
+
+
+
+
+
 

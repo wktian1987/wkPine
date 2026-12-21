@@ -1,9 +1,9 @@
 //@version=6
 indicator("waveUpDn")
 
-import Victortian1987/wkFunctions/25 as wkFunc
+import Victortian1987/wkFunctions/27 as wkFunc
 
-overBarN        =         input.int  (100  , 'overBarN'         , display = display.none)
+toCheckFromNdaysAgo        =         input.int  (5  , 'toCheckFromNdaysAgo'         , display = display.none)
 MinWaveChg      =  0.01 * input.float(1    , 'MinWavePercent(%)', display = display.none)
 MinWaveUpChg    =  0.01 * input.float(1    , 'WaveUpChg(%)'     , display = display.none)
 MinWaveDnChg    =  0.01 * input.float(1    , 'WaveDnChg(%)'     , display = display.none)
@@ -11,7 +11,7 @@ MinWaveDnChg    =  0.01 * input.float(1    , 'WaveDnChg(%)'     , display = disp
 simple float minWaveUpChg = math.max(   nz(MinWaveChg) ,    nz(MinWaveUpChg) )
 simple float minWaveDnChg = math.min(-1*nz(MinWaveChg) , -1*nz(MinWaveDnChg) )
 
-[avgUpchg, avgDnchg, waveUpChg, waveDnChg] = wkFunc.WaveUpDnChange(overBarN, minWaveUpChg, minWaveDnChg)
+[avgUpchg, avgDnchg, waveUpChg, waveDnChg] = wkFunc.WaveUpDnChange(minWaveUpChg, minWaveDnChg, toCheckFromNdaysAgo)
 
 color avg_chg_color = math.abs(avgUpchg) > math.abs(avgDnchg) ? color.green : color.red 
 plot(avgUpchg*100, "avgUpchg", avg_chg_color, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
