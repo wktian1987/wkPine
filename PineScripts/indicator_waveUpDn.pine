@@ -3,13 +3,10 @@ indicator("waveUpDn")
 
 import Victortian1987/wkFunctions/27 as wkFunc
 
-toCheckFromNdaysAgo        =         input.int  (5  , 'toCheckFromNdaysAgo'         , display = display.none)
-MinWaveChg      =  0.01 * input.float(1    , 'MinWavePercent(%)', display = display.none)
-MinWaveUpChg    =  0.01 * input.float(1    , 'WaveUpChg(%)'     , display = display.none)
-MinWaveDnChg    =  0.01 * input.float(1    , 'WaveDnChg(%)'     , display = display.none)
-
-simple float minWaveUpChg = math.max(   nz(MinWaveChg) ,    nz(MinWaveUpChg) )
-simple float minWaveDnChg = math.min(-1*nz(MinWaveChg) , -1*nz(MinWaveDnChg) )
+toCheckFromNdaysAgo =         input.int  (5  , 'toCheckFromNdaysAgo' , display = display.none)
+MinWaveChg          =  0.01 * input.float(1  , 'MinWavePercent(%)'   , display = display.none)
+simple float minWaveUpChg =    nz(MinWaveChg)
+simple float minWaveDnChg = -1*nz(MinWaveChg)
 
 [avgUpchg, avgDnchg, waveUpChg, waveDnChg] = wkFunc.WaveUpDnChange(minWaveUpChg, minWaveDnChg, toCheckFromNdaysAgo)
 
