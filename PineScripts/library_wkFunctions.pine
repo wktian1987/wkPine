@@ -64,22 +64,26 @@ export MakeThisBarOLHCArray() =>
     thisBarOLHCArray
 // array<float> thisBarOLHCArray = wkFunc.MakeThisBarOLHCArray()
 
-export IsRealTimeBar() =>
+export BarState() =>
+    bool       isConfirmedBar           = barstate.isconfirmed
     varip bool isHistoryBar             = barstate.isrealtime
     varip bool isHalfRealTimeBar        = false
     varip bool isFullRealTimeBar        = false
-    varip int  thisScriptStartTime      = timenow
+    varip int  thisScriptStartTime      = na
     varip int  thisScriptStartTimeClose = na
+    if na(thisScriptStartTime) and barstate.isrealtime
+        thisScriptStartTime         := timenow
     if na(thisScriptStartTimeClose) and barstate.isrealtime and time_close > thisScriptStartTime
         thisScriptStartTimeClose := time_close
     if isHistoryBar and barstate.isrealtime
         isHistoryBar        := false
         isHalfRealTimeBar   := true
-    if (not isFullRealTimeBar) and barstate.isrealtime and time > thisScriptStartTimeClose
+    if (not isFullRealTimeBar) and barstate.isrealtime and time >= thisScriptStartTimeClose
         isHalfRealTimeBar   := false
         isFullRealTimeBar   := true
-    [isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar]
-// [isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar] = wkFunc.IsRealTimeBar()
+    int runningTimePeriod = timenow - thisScriptStartTime
+    [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningTimePeriod]
+// [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningTimePeriod] = wkFunc.BarState()
 
 export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     varip float latestValidVal = na
