@@ -64,9 +64,18 @@ export MakeThisBarOLHCArray() =>
     thisBarOLHCArray
 // array<float> thisBarOLHCArray = wkFunc.MakeThisBarOLHCArray()
 
-export BarState() =>
+
+// planedScriptFromYear  = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
+// planedScriptFromMonth = input.int   (12   , "M" , minval = 1    , maxval = 12   , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
+// planedScriptFromDay   = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
+// planedScriptFromH     = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
+// planedScriptFromM     = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
+// planedScriptFromUTC   = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
+// simple int plannedScriptFromTime  = timestamp("UTC+" + str.tostring(planedScriptFromUTC), planedScriptFromYear, planedScriptFromMonth, planedScriptFromDay, planedScriptFromH, planedScriptFromM, 0)
+export BarState(simple int plannedScriptFromTime = na) =>
     bool       isConfirmedBar           = barstate.isconfirmed
-    varip bool isHistoryBar             = barstate.isrealtime
+    varip bool runningWell              = na(plannedScriptFromTime) ? true : (timenow < plannedScriptFromTime ? true : false)
+    varip bool isHistoryBar             = not barstate.isrealtime
     varip bool isHalfRealTimeBar        = false
     varip bool isFullRealTimeBar        = false
     varip int  thisScriptStartTime      = na
@@ -81,9 +90,11 @@ export BarState() =>
     if (not isFullRealTimeBar) and barstate.isrealtime and time >= thisScriptStartTimeClose
         isHalfRealTimeBar   := false
         isFullRealTimeBar   := true
+    if not na(plannedScriptFromTime) and thisScriptStartTime >= plannedScriptFromTime
+        runningWell := false
     int runningTimePeriod = timenow - thisScriptStartTime
-    [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningTimePeriod]
-// [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningTimePeriod] = wkFunc.BarState()
+    [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, runningTimePeriod]
+// [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, runningTimePeriod] = wkFunc.BarState(plannedScriptFromTime)
 
 export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     varip float latestValidVal = na

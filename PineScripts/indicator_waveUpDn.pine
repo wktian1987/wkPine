@@ -1,21 +1,21 @@
 //@version=6
 indicator("waveUpDn")
 
-import Victortian1987/wkFunctions/27 as wkFunc
+import Victortian1987/wkFunctions/30 as wkFunc
 
-toCheckFromNdaysAgo =         input.int  (5  , 'toCheckFromNdaysAgo' , display = display.none)
-MinWaveChg          =  0.01 * input.float(1  , 'MinWavePercent(%)'   , display = display.none)
+toCheckFromNdaysAgo =         input.int  (3  , 'toCheckFromNdaysAgo' , display = display.none)
+MinWaveChg          =  0.01 * input.float(1  , 'MinWavePercent(%)'   , display = display.none, minval = 1)
 simple float minWaveUpChg =    nz(MinWaveChg)
 simple float minWaveDnChg = -1*nz(MinWaveChg)
 
 [avgUpchg, avgDnchg, waveUpChg, waveDnChg] = wkFunc.WaveUpDnChange(minWaveUpChg, minWaveDnChg, toCheckFromNdaysAgo)
 
 color avg_chg_color = math.abs(avgUpchg) > math.abs(avgDnchg) ? color.green : color.red 
-plot(avgUpchg*100, "avgUpchg", avg_chg_color, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
-plot(avgDnchg*100, "avgDnchg", avg_chg_color, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(avgUpchg*100, "avgUpchg", color.green, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(-1*avgDnchg*100, "avgDnchg", color.red, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
 color waveChg_color = math.abs(waveUpChg) > math.abs(waveDnChg) ? color.green : color.red 
-plot(waveUpChg*100, "waveUpChg", waveChg_color, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
-plot(waveDnChg*100, "waveDnChg", waveChg_color, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(waveUpChg*100, "waveUpChg", color.green, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(-1*waveDnChg*100, "waveDnChg", color.red, style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
 
 
 
