@@ -3,7 +3,11 @@ indicator("RHOAB")
 
 import Victortian1987/wkFunctions/18 as wkFunc
 
+const color color_green   = color.green
+const color color_reddd   = color.red
+
 string BaseAsset_symbol  =  input.symbol("CRYPTO:BTCUSD" , "BaseAsset_symbol " , group = "symbols", display = display.none)
+baseAsset_close =  request.security(BaseAsset_symbol, timeframe.main_period, close)
 
 higherBarN      = input.int(200, 'higherBarN')
 HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
@@ -37,7 +41,7 @@ simple string higherTimeframe = HigherTimeframeValid(HigherTimeframe)
 //     time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
 
 
-baseAsset_close =  request.security(BaseAsset_symbol, timeframe.main_period, close)
+
 
 [rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] = wkFunc.RHOAB(close, baseAsset_close, higherBarN)
 
@@ -57,8 +61,7 @@ if higherTimeframe != timeframe.main_period
     Bup2A       := _Bup2A
     Bdn2A       := _Bdn2A
 
-color color_green   = color.green
-color color_reddd   = color.red
+
 
 color color_rhoA2B      =  rhoA2B   > 0 ? color_green : color_reddd
 color color_rhoAup2B    =  rhoAup2B > 0 ? color_green : color_reddd

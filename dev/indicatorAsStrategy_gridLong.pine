@@ -3,6 +3,7 @@ indicator("gridLong2", max_labels_count = 500)
 
 import Victortian1987/wk/179    as WK
 import Victortian1987/wkBOT/8   as wkBOT  
+import Victortian1987/wkFunctions/30 as wkFunc
 
 //#region // inputs
 

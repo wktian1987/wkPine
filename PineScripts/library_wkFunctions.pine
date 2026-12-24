@@ -55,6 +55,9 @@ export MakeThisBarPriceArray(float MinChgPct = 0.001) =>
     thisBarPriceArray
 // array<float> thisBarPriceArray = wkFunc.MakeThisBarPriceArray(0.001)
 
+// 模拟历史bar的价格时间数组
+// 最好只在 not barstate.isrealtime 时使用
+// 实时bar不必模拟
 export MakeThisBarOLHCArray() =>
     array<float> thisBarOLHCArray  =  array.new<float>()
     array.push(thisBarOLHCArray    , open                      )
@@ -80,6 +83,9 @@ export BarState(simple int plannedScriptFromTime = na) =>
     varip bool isFullRealTimeBar        = false
     varip int  thisScriptStartTime      = na
     varip int  thisScriptStartTimeClose = na
+    varip int  onBarSequence            = 0 // 0是无意义的, 实际上最小只能取到第一根K线，那就是1
+    if barstate.isnew
+        onBarSequence += 1
     if na(thisScriptStartTime) and barstate.isrealtime
         thisScriptStartTime         := timenow
     if na(thisScriptStartTimeClose) and barstate.isrealtime and time_close > thisScriptStartTime
@@ -93,8 +99,15 @@ export BarState(simple int plannedScriptFromTime = na) =>
     if not na(plannedScriptFromTime) and thisScriptStartTime >= plannedScriptFromTime
         runningWell := false
     int runningTimePeriod = timenow - thisScriptStartTime
-    [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, runningTimePeriod]
-// [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, runningTimePeriod] = wkFunc.BarState(plannedScriptFromTime)
+    [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, onBarSequence, runningTimePeriod]
+[isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, onBarSequence, runningTimePeriod] = BarState()
+export isConfirmedBar() => isConfirmedBar
+export isHistoryBar() => isHistoryBar
+export isHalfRealTimeBar() => isHalfRealTimeBar
+export isFullRealTimeBar() => isFullRealTimeBar
+export runningWell() => runningWell
+export onBarSequence() => onBarSequence
+export runningTimePeriod() => runningTimePeriod
 
 export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     varip float latestValidVal = na
@@ -105,53 +118,27 @@ export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     latestValidVal
 // float latestValidVal = wkFunc.LatestValidValue(val, minVal, maxVal)
 
+export LatestValidValueIfNaThenDefault(float val, float minVal = na, float maxVal = na, float defaultValue = na) =>
+    float latestValidVal = LatestValidValue(val, minVal, maxVal)
+    na(latestValidVal) ? defaultValue : latestValidVal
+// float latestValidValueIfNaThenDefault = wkFunc.LatestValidValueIfNaThenDefault(val, minVal, maxVal, defaultValue)
+
 export BarNbyDays(simple float dayN) =>
     simple int dayNtoSeconds        = math.ceil(dayN * 24 * 60 * 60)
     simple int thisTimeFrameSeconds = timeframe.in_seconds() 
-    simple int barNbyDays           = math.ceil(dayNtoSeconds/thisTimeFrameSeconds)
+    if dayNtoSeconds < thisTimeFrameSeconds
+        runtime.error('BarNbyDays(): dayNtoSeconds < thisTimeFrameSeconds')
+    simple int barNbyDays = math.ceil(dayNtoSeconds/thisTimeFrameSeconds)
     barNbyDays
+
+// simple int mainPeriodTimelong = 1000 * timeframe.in_seconds()
 
 export PassedProportionOfTimeframe() =>
     simple int  mainPeriodTimelong   =  1000 * timeframe.in_seconds()
     int         passedTimelong       =  barstate.isrealtime ? timenow - time : mainPeriodTimelong
-    float       passedProportionOfTimeframe = passedTimelong / mainPeriodTimelong
-    passedProportionOfTimeframe
+    passedTimelong / mainPeriodTimelong
 
-export WKDCA(float price, simple int overBarN) =>
-    simple float eachVirtualDollar = 100000
-    varip array<float> coinsArray = array.new<float>()
-    float currentBarCoins = eachVirtualDollar / price
-    if array.size(coinsArray) == 0
-        array.push(coinsArray, currentBarCoins)
-    if array.size(coinsArray) > 0
-        array.set(coinsArray, array.size(coinsArray)-1, currentBarCoins)
-    float dca = array.size(coinsArray) != overBarN ? na : overBarN * eachVirtualDollar / array.sum(coinsArray)
-    if barstate.isconfirmed
-        array.push(coinsArray, currentBarCoins)
-        if array.size(coinsArray) > overBarN
-            array.remove(coinsArray, 0)
-    dca
 
-export WKSMA(float val, simple int overBarN) =>
-    varip array<float> pastValArray = array.new<float>()
-    if barstate.isnew and array.size(pastValArray) > overBarN-1
-        array.remove(pastValArray, 0)
-    if array.size(pastValArray) > overBarN-1
-        runtime.error('WKSMA(): pastValArray size > overBarN-1')
-    int currentLength = array.size(pastValArray) + 1
-    float wkSMA = (array.sum(pastValArray) + val) / currentLength
-    if barstate.isconfirmed
-        array.push(pastValArray, val)
-    wkSMA
-
-export WKEMA(float val, simple int overBarN) =>
-    simple float alpha = 2.0 / (overBarN + 1)
-    var wkEMA = val
-    if true
-        wkEMA := val * alpha + wkEMA * (1-alpha)
-    wkEMA
-
-//#region // Fstring
 // @function 动态精度格式化工具
 // 特性: 
 // 1. 自动计算精度（1%相对精度） 
@@ -203,41 +190,56 @@ export Fstring(float val, simple int decimalPlaces = -1, simple bool addPlus = f
         sign        :=  val > 0 and addPlus ? "+" : sign
         result := sign + str.format(pattern, absVal)
     result
-//#endregion // Fstring
 
-//#region // fundingRate
-export FundingRate(simple int fundingHoursInterval = 8) =>
-    simple int fundingHoursInterval_seconds = fundingHoursInterval * 60 * 60
-    simple int timeframe_seconds           = timeframe.in_seconds()
-    simple int oneYearFundTimes            = 365 * 24 / fundingHoursInterval
-    if not str.endswith(syminfo.tickerid, ".P")
-        runtime.error("this symbol is not a Perp, cannot get fundingRate")
-    if timeframe_seconds > fundingHoursInterval_seconds or fundingHoursInterval_seconds % timeframe_seconds != 0
-        runtime.error("dont support this timeframe to get fundingRate")
-    string thisFrSymbol = syminfo.tickerid + "_FR"
-    float fr = request.security(thisFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
-    float latestValide_fr  = LatestValidValue(fr    , na, na)
-    float latestValide_pr  = LatestValidValue(close , 0 , na)
-    var float frReal = na
-    var float APR = na
-    var array<float> fdArray = array.new<float>()
-    var array<float> prArray = array.new<float>()
-    int utcHour = hour(time_close+1, 'UTC')
-    bool isReal_utcHour = utcHour % fundingHoursInterval == 0
-    var int lastRealFRtime = -1
-    if isReal_utcHour and barstate.isconfirmed and (utcHour != lastRealFRtime) and (not na(latestValide_fr)) and (latestValide_pr > 0)
-        lastRealFRtime    :=  utcHour
-        frReal            :=  latestValide_fr
-        array.push(fdArray , latestValide_fr * latestValide_pr  )
-        array.push(prArray , latestValide_pr                  )
-        if array.size(fdArray) > oneYearFundTimes
-            array.remove(fdArray, 0)
-            array.remove(prArray, 0)
-        APR := array.sum(fdArray) / array.get(prArray, 0)
-        if array.size(fdArray) < oneYearFundTimes
-            APR := APR * oneYearFundTimes / array.size(fdArray)
-    [fr, frReal, APR]
-//#endregion // fundingRate
+
+//#region // wkMA
+
+export WKSMA(float val, simple int overBarN) => 
+    var array<float> pastValArray = array.new<float>()
+    if array.size(pastValArray) >= overBarN
+        array.shift(pastValArray)
+    array.push(pastValArray, val)
+    array.sum(pastValArray) / array.size(pastValArray)
+
+export WKEMA(float val, simple int overBarN) =>
+    var wkEMA = val
+    int useBarN = onBarSequence > overBarN ? overBarN : onBarSequence
+    float alpha = 2.0 / (useBarN + 1)
+    if true
+        wkEMA := val * alpha + wkEMA * (1-alpha)
+    wkEMA
+
+export WKRMA(float val, simple int overBarN) =>
+    var wkRMA = val
+    int useBarN = onBarSequence > overBarN ? overBarN : onBarSequence
+    float alpha = 1.0 / useBarN
+    if true
+        wkRMA := val * alpha + wkRMA * (1-alpha)
+    wkRMA
+
+export WKWMA(float val, simple int overBarN) =>
+    var array<float> pastValArray = array.new<float>()
+    if array.size(pastValArray) >= overBarN
+        array.shift(pastValArray)
+    array.push(pastValArray, val)
+    float wSum    = 0
+    float wSumVal = 0
+    for i = 0 to array.size(pastValArray) -1
+        float weight = i + 1
+        wSum    += weight
+        wSumVal += weight * array.get(pastValArray, i)
+    wSumVal / wSum
+
+export WKDCA(float price, simple int overBarN) =>
+    simple float eachVirtualDollar = 100000
+    var array<float> coinsArray = array.new<float>()
+    float currentBarCoins = eachVirtualDollar / price
+    if array.size(coinsArray) >= overBarN
+        array.shift(coinsArray)
+    array.push(coinsArray, currentBarCoins)
+    array.size(coinsArray) * eachVirtualDollar / array.sum(coinsArray)
+
+//#endregion // wkMA
 
 //#region // HigherTimeframe
 higherBarN      = input.int(200, 'higherBarN')
@@ -265,9 +267,9 @@ HigherTimeframeValid(simple int higherBarN, simple string HigherTimeframe) =>
     if not higherTimeframeValid
         runtime.error('HigherTimeframe not valid')
     simple int higherTimeframeMulti = math.round(higherTimeframeSeconds / chartTimeFrameSeconds)
-    simple int overBarN             = higherTimeframeMulti * higherBarN
-    [higherTimeframe, overBarN]
-[higherTimeframe, overBarN] = HigherTimeframeValid(higherBarN, HigherTimeframe)
+    simple int higherOverBarN       = higherTimeframeMulti * higherBarN
+    [higherTimeframe, higherOverBarN]
+[higherTimeframe, higherOverBarN] = HigherTimeframeValid(higherBarN, HigherTimeframe)
 CurrentOnHigherTimeframeClose(higherTimeframe) =>
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
@@ -427,6 +429,40 @@ WKRSI(simple int N, simple string timeframe) =>
     wkRSI
 //#endregion // WKRSI
 
+//#region // fundingRate
+export FundingRate(simple int fundingHoursInterval = 8) =>
+    simple int fundingHoursInterval_seconds = fundingHoursInterval * 60 * 60
+    simple int timeframe_seconds           = timeframe.in_seconds()
+    simple int oneYearFundTimes            = 365 * 24 / fundingHoursInterval
+    if not str.endswith(syminfo.tickerid, ".P")
+        runtime.error("this symbol is not a Perp, cannot get fundingRate")
+    if timeframe_seconds > fundingHoursInterval_seconds or fundingHoursInterval_seconds % timeframe_seconds != 0
+        runtime.error("dont support this timeframe to get fundingRate")
+    string thisFrSymbol = syminfo.tickerid + "_FR"
+    float fr = request.security(thisFrSymbol, timeframe.main_period, close, ignore_invalid_symbol = true)
+    float latestValide_fr  = LatestValidValue(fr    , na, na)
+    float latestValide_pr  = LatestValidValue(close , 0 , na)
+    var float frReal = na
+    var float APR = na
+    var array<float> fdArray = array.new<float>()
+    var array<float> prArray = array.new<float>()
+    int utcHour = hour(time_close+1, 'UTC')
+    bool isReal_utcHour = utcHour % fundingHoursInterval == 0
+    var int lastRealFRtime = -1
+    if isReal_utcHour and barstate.isconfirmed and (utcHour != lastRealFRtime) and (not na(latestValide_fr)) and (latestValide_pr > 0)
+        lastRealFRtime    :=  utcHour
+        frReal            :=  latestValide_fr
+        array.push(fdArray , latestValide_fr * latestValide_pr  )
+        array.push(prArray , latestValide_pr                  )
+        if array.size(fdArray) > oneYearFundTimes
+            array.remove(fdArray, 0)
+            array.remove(prArray, 0)
+        APR := array.sum(fdArray) / array.get(prArray, 0)
+        if array.size(fdArray) < oneYearFundTimes
+            APR := APR * oneYearFundTimes / array.size(fdArray)
+    [fr, frReal, APR]
+//#endregion // fundingRate
+
 //#region // RHOAB
 export RHOAB(float closeA, float closeB, simple int overBarsN) =>
     float   retA        =  (closeA - closeA[1]) / closeA[1]
@@ -498,6 +534,7 @@ ValueUpDn(float val, float lastPeakVal, float lastRcdVal, bool lastIsUp, bool la
     [repeatUp, repeatDn, newRcdVal, updateChange, newUp, newDn, newPeakVal, newChange]
 
 export WaveUpDnChange(float minWaveUpChg, float minWaveDnChg, simple float toCheckFromNdaysAgo)=>
+    simple int avgOverBarN = BarNbyDays(toCheckFromNdaysAgo)
     varip array<float> upChangeArray        = array.new<float>()
     varip array<float> dnChangeArray        = array.new<float>()
     varip array <int>  upChangeTimeArray    = array.new<int>()
@@ -542,12 +579,12 @@ export WaveUpDnChange(float minWaveUpChg, float minWaveDnChg, simple float toChe
                 dnChangeArrayUpdated := true
         int removeBeforeTime = time_close - math.ceil(toCheckFromNdaysAgo * 24 * 60 * 60 * 1000)
         if array.size(upChangeArray) > 1 and array.get(upChangeTimeArray, 0) < removeBeforeTime or 
-           array.size(upChangeArray) > BarNbyDays(toCheckFromNdaysAgo)
+           array.size(upChangeArray) > avgOverBarN
             array.shift(upChangeArray)
             array.shift(upChangeTimeArray)
             upChangeArrayUpdated := true
         if array.size(dnChangeArray) > 1 and array.get(dnChangeTimeArray, 0) < removeBeforeTime or 
-           array.size(dnChangeArray) > BarNbyDays(toCheckFromNdaysAgo)
+           array.size(dnChangeArray) > avgOverBarN
             array.shift(dnChangeArray)
             array.shift(dnChangeTimeArray)
             dnChangeArrayUpdated := true
@@ -555,8 +592,8 @@ export WaveUpDnChange(float minWaveUpChg, float minWaveDnChg, simple float toChe
             avgUpChg :=  array.avg(upChangeArray)
         if dnChangeArrayUpdated
             avgDnChg :=  array.avg(dnChangeArray)
-    float waveUpChg  =  ta.ema(avgUpChg, BarNbyDays(toCheckFromNdaysAgo))
-    float waveDnChg  =  ta.ema(avgDnChg, BarNbyDays(toCheckFromNdaysAgo))
+    float waveUpChg  =  ta.ema(avgUpChg, avgOverBarN)
+    float waveDnChg  =  ta.ema(avgDnChg, avgOverBarN)
     [avgUpChg, avgDnChg, waveUpChg, waveDnChg]
 
 //#endregion // waveUpDn
