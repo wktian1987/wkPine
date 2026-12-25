@@ -1,18 +1,18 @@
 //@version=6
 indicator("dev_gridLong")
 
-import Victortian1987/wkFunctions/30 as wkFunc
+import Victortian1987/wkFunctions/41 as wkFunc
 
 const color color_green   = color.green
 const color color_reddd   = color.red
 
-[isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, runningTimePeriod] = wkFunc.BarState()
+bool isConfirmedBar = wkFunc.isConfirmedBar()
 
 float upBarChg = close > open ? (high-low )/open : (high - open + close - low ) / open
 float dnBarChg = close < open ? (low -high)/open : (low  - open + close - high) / open
 simple int oneDayBars = math.min(wkFunc.BarNbyDays(1), 100) // 取1天内的均值, 最多100根K线
-float EmaUpBarChg = ta.ema(upBarChg, oneDayBars)
-float EmaDnBarChg = ta.ema(dnBarChg, oneDayBars)
+float EmaUpBarChg = wkFunc.WKEMA(upBarChg, oneDayBars)
+float EmaDnBarChg = wkFunc.WKEMA(dnBarChg, oneDayBars)
 var float emaUpBarChg = na
 var float emaDnBarChg = na
 if isConfirmedBar
@@ -25,7 +25,106 @@ toCheckFromNdaysAgo =         input.int  (3  , 'toCheckFromNdaysAgo', group = 'c
 MinWaveChg          =  0.01 * input.float(1  , 'MinWavePercent(%)'  , group = 'calculateWaveUpDn' , display = display.none, minval = 1)
 float minWaveUpChg = math.max(   MinWaveChg, emaUpBarChg)
 float minWaveDnChg = math.min(-1*MinWaveChg, emaDnBarChg)
-[avgUpchg, avgDnchg, waveUpChg, waveDnChg] = wkFunc.WaveUpDnChange(minWaveUpChg, minWaveDnChg, toCheckFromNdaysAgo)
+
+ValueUpDn(float val, float lastPeakVal, float lastRcdVal, bool lastIsUp, bool lastIsDn, float minWaveUpChg, float minWaveDnChg)=>
+    bool  repeatUp      = false
+    bool  repeatDn      = false
+    float newRcdVal     = na
+    float updateChange  = na
+    if lastIsUp and val > lastRcdVal
+        repeatUp        := true
+        newRcdVal       := val
+        updateChange    := (val - lastPeakVal) / lastPeakVal
+    if lastIsDn and val < lastRcdVal
+        repeatDn        := true
+        newRcdVal       := val
+        updateChange    := (val - lastPeakVal) / lastPeakVal
+    bool  newUp         = false
+    bool  newDn         = false
+    float newPeakVal    = na
+    float newChange     = na
+    if (not lastIsUp) and val > lastRcdVal * (1+minWaveUpChg)
+        newUp           := true
+        newPeakVal    := lastRcdVal
+        newChange       := (val - lastRcdVal) / lastRcdVal
+    if (not lastIsDn) and val < lastRcdVal * (1+minWaveDnChg)
+        newDn           := true
+        newPeakVal      := lastRcdVal
+        newChange       := (val - lastRcdVal) / lastRcdVal
+    [repeatUp, repeatDn, newRcdVal, updateChange, newUp, newDn, newPeakVal, newChange]
+
+TouchUpDn(float minWaveUpChg, float minWaveDnChg, simple float toCheckFromNdaysAgo)=>
+    simple int avgOverBarN = wkFunc.BarNbyDays(toCheckFromNdaysAgo)
+    varip array<float> upChangeArray        = array.new<float>()
+    varip array<float> dnChangeArray        = array.new<float>()
+    varip array <int>  upChangeTimeArray    = array.new<int>()
+    varip array <int>  dnChangeTimeArray    = array.new<int>()
+    varip float avgUpChg =  minWaveUpChg
+    varip float avgDnChg =  minWaveDnChg
+    varip float lastPeakPrice   = open
+    varip float lastRcdPrice    = open
+    varip bool  lastIsUp        = false
+    varip bool  lastIsDn        = false
+    float waveUpChg  =  wkFunc.WKEMA(avgUpChg, avgOverBarN)
+    float waveDnChg  =  wkFunc.WKEMA(avgDnChg, avgOverBarN)
+    if barstate.isconfirmed
+        array<float> thisBarOLHCArray   = wkFunc.MakeThisBarOLHCArray ()
+        bool upChangeArrayUpdated = false
+        bool dnChangeArrayUpdated = false
+        for i = 0 to array.size(thisBarOLHCArray) - 1
+            float thisPrice = array.get(thisBarOLHCArray, i)
+            [repeatUp, repeatDn, newRcdPrice, updateChange, newUp, newDn, newPeakPrice, newChange] = 
+               ValueUpDn(thisPrice, lastPeakPrice, lastRcdPrice, lastIsUp, lastIsDn, minWaveUpChg, minWaveDnChg)
+            if newUp
+                lastIsUp        := true
+                lastIsDn        := false
+                lastPeakPrice   := newPeakPrice
+                array.push(upChangeArray    , newChange )
+                array.push(upChangeTimeArray, time_close)
+                upChangeArrayUpdated := true
+            if newDn
+                lastIsUp        := false
+                lastIsDn        := true
+                lastPeakPrice   := newPeakPrice
+                array.push(dnChangeArray    , newChange)
+                array.push(dnChangeTimeArray, time_close)
+                dnChangeArrayUpdated := true
+            if repeatUp
+                lastRcdPrice := newRcdPrice
+                array.set(upChangeArray     , array.size(upChangeArray)     - 1, updateChange)
+                array.set(upChangeTimeArray , array.size(upChangeTimeArray) - 1, time_close  )
+                upChangeArrayUpdated := true
+            if repeatDn
+                lastRcdPrice := newRcdPrice
+                array.set(dnChangeArray     , array.size(dnChangeArray)     - 1, updateChange)
+                array.set(dnChangeTimeArray , array.size(dnChangeTimeArray) - 1, time_close  )
+                dnChangeArrayUpdated := true
+        int removeBeforeTime = time_close - math.ceil(toCheckFromNdaysAgo * 24 * 60 * 60 * 1000)
+        if array.size(upChangeArray) > 1 and array.get(upChangeTimeArray, 0) < removeBeforeTime or 
+           array.size(upChangeArray) > avgOverBarN
+            array.shift(upChangeArray)
+            array.shift(upChangeTimeArray)
+            upChangeArrayUpdated := true
+        if array.size(dnChangeArray) > 1 and array.get(dnChangeTimeArray, 0) < removeBeforeTime or 
+           array.size(dnChangeArray) > avgOverBarN
+            array.shift(dnChangeArray)
+            array.shift(dnChangeTimeArray)
+            dnChangeArrayUpdated := true
+        if upChangeArrayUpdated
+            avgUpChg := array.avg(upChangeArray)
+        if dnChangeArrayUpdated
+            avgDnChg :=  array.avg(dnChangeArray)
+
+
+
+
+
+
+
+    [avgUpChg, avgDnChg, waveUpChg, waveDnChg]
+
+
+[avgUpchg, avgDnchg, waveUpChg, waveDnChg] = TouchUpDn(minWaveUpChg, minWaveDnChg, toCheckFromNdaysAgo)
 plot(   avgUpchg*100 , "avgUpchg" , color.green , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
 plot(-1*avgDnchg*100 , "avgDnchg" , color.red   , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
 plot(   waveUpChg*100, "waveUpChg", color.green , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
@@ -68,7 +167,9 @@ CurrentOnHigherTimeframeClose(higherTimeframe) =>
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
     time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
 
+
 [rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] = wkFunc.RHOAB(close, baseCoinPrice, higherBarN)
+
 if higherTimeframe != timeframe.main_period
     [_rhoA2B, _rhoAup2B, _rhoAdn2B, _rhoB2A, _rhoBup2A, _rhoBdn2A, _A2B, _Aup2B, _Adn2B, _B2A, _Bup2A, _Bdn2A] = 
      request.security(syminfo.tickerid, higherTimeframe, [rhoA2B[1], rhoAup2B[1], rhoAdn2B[1], rhoB2A[1], rhoBup2A[1], rhoBdn2A[1], A2B[1], Aup2B[1], Adn2B[1], B2A[1], Bup2A[1], Bdn2A[1]], lookahead = barmerge.lookahead_on)
@@ -97,18 +198,31 @@ color color_Adn2B       =  Adn2B    > 0 ? color_green : color_reddd
 color color_B2A         =  B2A      > 0 ? color_green : color_reddd
 color color_Bup2A       =  Bup2A    > 0 ? color_green : color_reddd
 color color_Bdn2A       =  Bdn2A    > 0 ? color_green : color_reddd
-plot(rhoA2B      , 'rhoA2B'     , color_rhoA2B   , display = display.none)
-plot(rhoAup2B    , 'rhoAup2B'   , color_rhoAup2B , display = display.none)
-plot(rhoAdn2B    , 'rhoAdn2B'   , color_rhoAdn2B , display = display.none)  
-plot(rhoB2A      , 'rhoB2A'     , color_rhoB2A   , display = display.none)
-plot(rhoBup2A    , 'rhoBup2A'   , color_rhoBup2A , display = display.none)
-plot(rhoBdn2A    , 'rhoBdn2A'   , color_rhoBdn2A , display = display.none)
-plot(A2B         , 'A2B'        , color_A2B      , display = display.none)
-plot(Aup2B       , 'Aup2B'      , color_Aup2B    , display = display.none)
-plot(Adn2B       , 'Adn2B'      , color_Adn2B    , display = display.none)
-plot(B2A         , 'B2A'        , color_B2A      , display = display.none)
-plot(Bup2A       , 'Bup2A'      , color_Bup2A    , display = display.none)
-plot(Bdn2A       , 'Bdn2A'      , color_Bdn2A    , display = display.none)
+
+// color color_rhoA2B      =  rhoA2B   > 0 ? color_green : color_reddd
+// color color_rhoAup2B    =  rhoAup2B > 0 ? color_green : color_reddd
+// color color_rhoAdn2B    =  rhoAdn2B > 0 ? color_green : color_reddd
+// color color_rhoB2A      =  rhoB2A   > 0 ? color_green : color_reddd
+// color color_rhoBup2A    =  rhoBup2A > 0 ? color_green : color_reddd
+// color color_rhoBdn2A    =  rhoBdn2A > 0 ? color_green : color_reddd
+// color color_A2B         =  A2B      > 0 ? color_green : color_reddd
+// color color_Aup2B       =  Aup2B    > 0 ? color_green : color_reddd
+// color color_Adn2B       =  Adn2B    > 0 ? color_green : color_reddd
+// color color_B2A         =  B2A      > 0 ? color_green : color_reddd
+// color color_Bup2A       =  Bup2A    > 0 ? color_green : color_reddd
+// color color_Bdn2A       =  Bdn2A    > 0 ? color_green : color_reddd
+// plot(rhoA2B      , 'rhoA2B'     , color_rhoA2B   , display = display.none)
+// plot(rhoAup2B    , 'rhoAup2B'   , color_rhoAup2B , display = display.none)
+// plot(rhoAdn2B    , 'rhoAdn2B'   , color_rhoAdn2B , display = display.none)  
+// plot(rhoB2A      , 'rhoB2A'     , color_rhoB2A   , display = display.none)
+// plot(rhoBup2A    , 'rhoBup2A'   , color_rhoBup2A , display = display.none)
+// plot(rhoBdn2A    , 'rhoBdn2A'   , color_rhoBdn2A , display = display.none)
+// plot(A2B         , 'A2B'        , color_A2B      , display = display.none)
+// plot(Aup2B       , 'Aup2B'      , color_Aup2B    , display = display.none)
+// plot(Adn2B       , 'Adn2B'      , color_Adn2B    , display = display.none)
+// plot(B2A         , 'B2A'        , color_B2A      , display = display.none)
+// plot(Bup2A       , 'Bup2A'      , color_Bup2A    , display = display.none)
+// plot(Bdn2A       , 'Bdn2A'      , color_Bdn2A    , display = display.none)
 
 
 

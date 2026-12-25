@@ -1,48 +1,43 @@
 //@version=6
 indicator("wkVOL")
 
-plot(volume, 'volume', close > close[1] ?color.green :color.red, style=plot.style_columns)
+import Victortian1987/wkFunctions/42 as wkFunc
 
-
+MA = input.string("EMAshare", options = ['SMAshare', 'EMAshare', 'WMAshare'], display = display.none)
 higherBarN      = input.int(200, 'higherBarN')
 HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
-HigherTimeframeValid(simple string HigherTimeframe) =>
-    simple string higherTimeframe = switch HigherTimeframe
-        '30M'        => '30'
-        '1H'         => '60'
-        '2H'         => '120'
-        '3H'         => '180'
-        '4H'         => '240'
-        '5H'         => '300'
-        '8H'         => '480'
-        '12H'        => '720'
-        '1D'         => '1D'
-        '2D'         => '2D'
-        '1W'         => '1W'
-        'asChart'    => timeframe.main_period
-    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
-    simple int chartTimeFrameSeconds  = timeframe.in_seconds()
-    simple bool higherTimeframeValid  = switch
-        higherTimeframeSeconds < chartTimeFrameSeconds                                      => false
-        higherTimeframeSeconds % chartTimeFrameSeconds != 0                                 => false
-        // (86400 % higherTimeframeSeconds != 0) and (higherTimeframeSeconds % 86400 != 0)     => false
-        =>  true
-    if not higherTimeframeValid
-        runtime.error('HigherTimeframe not valid')
-    simple float higherMultiAsChart = higherTimeframeSeconds / chartTimeFrameSeconds
-    [higherTimeframe, higherMultiAsChart]
-[higherTimeframe, higherMultiAsChart] = HigherTimeframeValid(HigherTimeframe)
+[higherTimeframe, higherOverBarN, higherTimeframeMulti] = wkFunc.HigherTimeframeValid(higherBarN, HigherTimeframe)
 
-MA = input.string("EMAshare", options = ['SMAshare', 'EMAshare', 'WMAshare'], display=display.none)
-float volumeMA = switch MA
-    'SMAshare' => ta.sma(volume, higherBarN)
-    'EMAshare' => ta.ema(volume, higherBarN)
-    'WMAshare' => ta.wma(volume, higherBarN)
+float uVolume = switch syminfo.volumetype
+    'base'      =>  ohlc4 * volume
+    // 'quote'     =>  volume // 既然默认是volume 这里的判断无意义
+    // 'tick'      =>  volume // 既然默认是volume 这里的判断无意义
+    // 'n/a'       =>  volume // 既然默认是volume 这里的判断无意义
+    =>              volume
+plot(uVolume, 'uVolume', close > close[1] ?color.green :color.red, style=plot.style_columns, precision = 0)
 
-float higher_1_volumeMA = request.security(syminfo.tickerid, higherTimeframe, volumeMA[1], lookahead = barmerge.lookahead_on)
+float uVolumeMA = switch MA
+    'SMAshare' => wkFunc.WKSMA(uVolume, higherBarN)
+    'EMAshare' => wkFunc.WKEMA(uVolume, higherBarN)
+    'WMAshare' => wkFunc.WKWMA(uVolume, higherBarN)
+float higher_1_uVolumeMA = request.security(syminfo.tickerid, higherTimeframe, uVolumeMA[1], lookahead = barmerge.lookahead_on)
 
-float higher_1_volumeMA_share = higher_1_volumeMA / higherMultiAsChart
+float higher_1_uVolumeMA_share = higher_1_uVolumeMA / higherTimeframeMulti
 
+plot(higher_1_uVolumeMA_share, "uVlmMA", color = color.yellow, style = plot.style_stepline , precision = 0)
 
-plot(higher_1_volumeMA_share, "vlmMA", color = color.yellow, style = plot.style_stepline )
+var label infoLabel = na
+simple string msg = "volumetype: " + syminfo.volumetype
+if barstate.islast
+    label.delete(infoLabel)
+    infoLabel := label.new(
+         x         = bar_index,
+         y         = higher_1_uVolumeMA_share,
+         text      = msg,
+         style     = label.style_label_down,
+         color     = color.new(color.blue, 15),
+         textcolor = color.white,
+         size      = size.small
+     )
+
 
