@@ -18,6 +18,47 @@ library("wkFunctions")
 //                          "basecurrency: "   + syminfo.basecurrency  + '\n' +
 //                          "currency: "       + syminfo.currency      + '\n\n'
 
+// planedScriptFromYear  = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
+// planedScriptFromMonth = input.int   (12   , "M" , minval = 1    , maxval = 12   , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
+// planedScriptFromDay   = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
+// planedScriptFromH     = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
+// planedScriptFromM     = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
+// planedScriptFromUTC   = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
+// simple int plannedScriptFromTime  = timestamp("UTC+" + str.tostring(planedScriptFromUTC), planedScriptFromYear, planedScriptFromMonth, planedScriptFromDay, planedScriptFromH, planedScriptFromM, 0)
+
+export BarState(simple int plannedScriptFromTime = na) =>
+    bool       isConfirmedBar           = barstate.isconfirmed
+    varip bool runningWell              = na(plannedScriptFromTime) ? true : (timenow < plannedScriptFromTime ? true : false)
+    varip bool isHistoryBar             = not barstate.isrealtime
+    varip bool isHalfRealTimeBar        = false
+    varip bool isFullRealTimeBar        = false
+    varip int  thisScriptStartTime      = na
+    varip int  thisScriptStartTimeClose = na
+    varip int  onBarSequence            = 0 // 0是无意义的, 实际上最小只能取到第一根K线，那就是1
+    if barstate.isnew
+        onBarSequence += 1
+    if na(thisScriptStartTime) and barstate.isrealtime
+        thisScriptStartTime         := timenow
+    if na(thisScriptStartTimeClose) and barstate.isrealtime and time_close > thisScriptStartTime
+        thisScriptStartTimeClose := time_close
+    if isHistoryBar and barstate.isrealtime
+        isHistoryBar        := false
+        isHalfRealTimeBar   := true
+    if (not isFullRealTimeBar) and barstate.isrealtime and time >= thisScriptStartTimeClose
+        isHalfRealTimeBar   := false
+        isFullRealTimeBar   := true
+    if not na(plannedScriptFromTime) and thisScriptStartTime >= plannedScriptFromTime
+        runningWell := false
+    int runningTimePeriod = timenow - thisScriptStartTime
+    [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, onBarSequence, runningTimePeriod]
+[isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, onBarSequence, runningTimePeriod] = BarState()
+export isConfirmedBar() => isConfirmedBar
+export isHistoryBar() => isHistoryBar
+export isHalfRealTimeBar() => isHalfRealTimeBar
+export isFullRealTimeBar() => isFullRealTimeBar
+export runningWell() => runningWell
+export onBarSequence() => onBarSequence
+export runningTimePeriod() => runningTimePeriod
 
 // 模拟历史bar的价格时间数组
 // 最好只在 not barstate.isrealtime 时使用
@@ -66,48 +107,6 @@ export MakeThisBarOLHCArray() =>
     array.push(thisBarOLHCArray    , close                     )
     thisBarOLHCArray
 // array<float> thisBarOLHCArray = wkFunc.MakeThisBarOLHCArray()
-
-
-// planedScriptFromYear  = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
-// planedScriptFromMonth = input.int   (12   , "M" , minval = 1    , maxval = 12   , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
-// planedScriptFromDay   = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
-// planedScriptFromH     = input.int   (8    , "H" , minval = 0    , maxval = 23   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
-// planedScriptFromM     = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
-// planedScriptFromUTC   = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
-// simple int plannedScriptFromTime  = timestamp("UTC+" + str.tostring(planedScriptFromUTC), planedScriptFromYear, planedScriptFromMonth, planedScriptFromDay, planedScriptFromH, planedScriptFromM, 0)
-export BarState(simple int plannedScriptFromTime = na) =>
-    bool       isConfirmedBar           = barstate.isconfirmed
-    varip bool runningWell              = na(plannedScriptFromTime) ? true : (timenow < plannedScriptFromTime ? true : false)
-    varip bool isHistoryBar             = not barstate.isrealtime
-    varip bool isHalfRealTimeBar        = false
-    varip bool isFullRealTimeBar        = false
-    varip int  thisScriptStartTime      = na
-    varip int  thisScriptStartTimeClose = na
-    varip int  onBarSequence            = 0 // 0是无意义的, 实际上最小只能取到第一根K线，那就是1
-    if barstate.isnew
-        onBarSequence += 1
-    if na(thisScriptStartTime) and barstate.isrealtime
-        thisScriptStartTime         := timenow
-    if na(thisScriptStartTimeClose) and barstate.isrealtime and time_close > thisScriptStartTime
-        thisScriptStartTimeClose := time_close
-    if isHistoryBar and barstate.isrealtime
-        isHistoryBar        := false
-        isHalfRealTimeBar   := true
-    if (not isFullRealTimeBar) and barstate.isrealtime and time >= thisScriptStartTimeClose
-        isHalfRealTimeBar   := false
-        isFullRealTimeBar   := true
-    if not na(plannedScriptFromTime) and thisScriptStartTime >= plannedScriptFromTime
-        runningWell := false
-    int runningTimePeriod = timenow - thisScriptStartTime
-    [isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, onBarSequence, runningTimePeriod]
-[isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, onBarSequence, runningTimePeriod] = BarState()
-export isConfirmedBar() => isConfirmedBar
-export isHistoryBar() => isHistoryBar
-export isHalfRealTimeBar() => isHalfRealTimeBar
-export isFullRealTimeBar() => isFullRealTimeBar
-export runningWell() => runningWell
-export onBarSequence() => onBarSequence
-export runningTimePeriod() => runningTimePeriod
 
 export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     varip float latestValidVal = na
@@ -390,8 +389,8 @@ HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimef
     higherBarN * eachVirtualDollar / (higherTimeframe_N1_allCoins + currentBarCoins)
 
 // 下面是一个示例
-higherBarN      = input.int(200, 'higherBarN')
-HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
+higherBarN      = input.int(200, 'higherBarN', group = 'higherTimeframe', display = display.none)
+HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'], group = 'higherTimeframe', display = display.none)
 [higherTimeframe, higherOverBarN, higherTimeframeMulti] = HigherTimeframeValid(higherBarN, HigherTimeframe)
 float higherSMA = HigherTimeframeSMA(close, higherBarN, higherTimeframe)
 plot(higherSMA, 'higherSMA', display = display.none)
@@ -511,7 +510,7 @@ export RHOAB(float closeA, float closeB, simple int overBarsN) =>
     [rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A]
 //#endregion // RHOAB
 
-//#region // waveUpDn
+//#region // touchUpDn
 
 ValueUpDn(float val, float lastPeakVal, float lastRcdVal, bool lastIsUp, bool lastIsDn, float minWaveUpChg, float minWaveDnChg)=>
     bool  repeatUp      = false
@@ -546,14 +545,16 @@ export WaveUpDnChange(float minWaveUpChg, float minWaveDnChg, simple float toChe
     varip array<float> dnChangeArray        = array.new<float>()
     varip array <int>  upChangeTimeArray    = array.new<int>()
     varip array <int>  dnChangeTimeArray    = array.new<int>()
-    varip float avgUpChg =  na
-    varip float avgDnChg =  na
+    varip float avgUpChg =  minWaveUpChg
+    varip float avgDnChg =  minWaveDnChg
     varip float lastPeakPrice   = open
     varip float lastRcdPrice    = open
     varip bool  lastIsUp        = false
     varip bool  lastIsDn        = false
+    float waveUpChg  =  WKEMA(avgUpChg, avgOverBarN) // 放在这里的目的是为了保证history bar 和 realtime bar 表现一致
+    float waveDnChg  =  WKEMA(avgDnChg, avgOverBarN) // 放在这里的目的是为了保证history bar 和 realtime bar 表现一致
     if barstate.isconfirmed
-        array<float> thisBarOLHCArray   = MakeThisBarOLHCArray ()
+        array<float> thisBarOLHCArray   = MakeThisBarOLHCArray()
         bool upChangeArrayUpdated = false
         bool dnChangeArrayUpdated = false
         for i = 0 to array.size(thisBarOLHCArray) - 1
@@ -585,76 +586,14 @@ export WaveUpDnChange(float minWaveUpChg, float minWaveDnChg, simple float toChe
                 array.set(dnChangeTimeArray , array.size(dnChangeTimeArray) - 1, time_close  )
                 dnChangeArrayUpdated := true
         int removeBeforeTime = time_close - math.ceil(toCheckFromNdaysAgo * 24 * 60 * 60 * 1000)
-        if array.size(upChangeArray) > 1 and array.get(upChangeTimeArray, 0) < removeBeforeTime or 
+        // 只有当积累10次以上时才减少
+        if array.size(upChangeArray) > 10 and array.get(upChangeTimeArray, 0) < removeBeforeTime or 
            array.size(upChangeArray) > avgOverBarN
             array.shift(upChangeArray)
             array.shift(upChangeTimeArray)
             upChangeArrayUpdated := true
-        if array.size(dnChangeArray) > 1 and array.get(dnChangeTimeArray, 0) < removeBeforeTime or 
-           array.size(dnChangeArray) > avgOverBarN
-            array.shift(dnChangeArray)
-            array.shift(dnChangeTimeArray)
-            dnChangeArrayUpdated := true
-        if upChangeArrayUpdated
-            avgUpChg :=  array.avg(upChangeArray)
-        if dnChangeArrayUpdated
-            avgDnChg :=  array.avg(dnChangeArray)
-    float waveUpChg  =  WKEMA(avgUpChg, avgOverBarN)
-    float waveDnChg  =  WKEMA(avgDnChg, avgOverBarN)
-    [avgUpChg, avgDnChg, waveUpChg, waveDnChg]
-
-
-export TouchUpDn(float minWaveUpChg, float minWaveDnChg, simple float toCheckFromNdaysAgo)=>
-    simple int avgOverBarN = BarNbyDays(toCheckFromNdaysAgo)
-    varip array<float> upChangeArray        = array.new<float>()
-    varip array<float> dnChangeArray        = array.new<float>()
-    varip array <int>  upChangeTimeArray    = array.new<int>()
-    varip array <int>  dnChangeTimeArray    = array.new<int>()
-    varip float avgUpChg =  na
-    varip float avgDnChg =  na
-    varip float lastPeakPrice   = open
-    varip float lastRcdPrice    = open
-    varip bool  lastIsUp        = false
-    varip bool  lastIsDn        = false
-    if barstate.isconfirmed
-        array<float> thisBarOLHCArray   = MakeThisBarOLHCArray ()
-        bool upChangeArrayUpdated = false
-        bool dnChangeArrayUpdated = false
-        for i = 0 to array.size(thisBarOLHCArray) - 1
-            float thisPrice = array.get(thisBarOLHCArray, i)
-            [repeatUp, repeatDn, newRcdPrice, updateChange, newUp, newDn, newPeakPrice, newChange] = 
-               ValueUpDn(thisPrice, lastPeakPrice, lastRcdPrice, lastIsUp, lastIsDn, minWaveUpChg, minWaveDnChg)
-            if newUp
-                lastIsUp        := true
-                lastIsDn        := false
-                lastPeakPrice   := newPeakPrice
-                array.push(upChangeArray    , newChange )
-                array.push(upChangeTimeArray, time_close)
-                upChangeArrayUpdated := true
-            if newDn
-                lastIsUp        := false
-                lastIsDn        := true
-                lastPeakPrice   := newPeakPrice
-                array.push(dnChangeArray    , newChange)
-                array.push(dnChangeTimeArray, time_close)
-                dnChangeArrayUpdated := true
-            if repeatUp
-                lastRcdPrice := newRcdPrice
-                array.set(upChangeArray     , array.size(upChangeArray)     - 1, updateChange)
-                array.set(upChangeTimeArray , array.size(upChangeTimeArray) - 1, time_close  )
-                upChangeArrayUpdated := true
-            if repeatDn
-                lastRcdPrice := newRcdPrice
-                array.set(dnChangeArray     , array.size(dnChangeArray)     - 1, updateChange)
-                array.set(dnChangeTimeArray , array.size(dnChangeTimeArray) - 1, time_close  )
-                dnChangeArrayUpdated := true
-        int removeBeforeTime = time_close - math.ceil(toCheckFromNdaysAgo * 24 * 60 * 60 * 1000)
-        if array.size(upChangeArray) > 1 and array.get(upChangeTimeArray, 0) < removeBeforeTime or 
-           array.size(upChangeArray) > avgOverBarN
-            array.shift(upChangeArray)
-            array.shift(upChangeTimeArray)
-            upChangeArrayUpdated := true
-        if array.size(dnChangeArray) > 1 and array.get(dnChangeTimeArray, 0) < removeBeforeTime or 
+        // 只有当积累10次以上时才减少
+        if array.size(dnChangeArray) > 10 and array.get(dnChangeTimeArray, 0) < removeBeforeTime or 
            array.size(dnChangeArray) > avgOverBarN
             array.shift(dnChangeArray)
             array.shift(dnChangeTimeArray)
@@ -663,15 +602,103 @@ export TouchUpDn(float minWaveUpChg, float minWaveDnChg, simple float toCheckFro
             avgUpChg := array.avg(upChangeArray)
         if dnChangeArrayUpdated
             avgDnChg :=  array.avg(dnChangeArray)
-    avgUpChg := na(avgUpChg) ? minWaveUpChg : avgUpChg
-    avgDnChg := na(avgDnChg) ? minWaveDnChg : avgDnChg
-    float waveUpChg  =  WKEMA(avgUpChg, avgOverBarN)
-    float waveDnChg  =  WKEMA(avgDnChg, avgOverBarN)
-
-    
     [avgUpChg, avgDnChg, waveUpChg, waveDnChg]
 
-//#endregion // waveUpDn
+
+export TouchUpDn(float thisPrice, float waveUpChg, float waveDnChg, float lastRcdPrice4Touch, float targetUpPrice, float targetDnPrice, bool afterTouchUp, bool afterTouchDn)=>
+    float _lastRcdPrice4Touch   = lastRcdPrice4Touch
+    float _targetUpPrice        = targetUpPrice
+    float _targetDnPrice        = targetDnPrice
+    bool  _afterTouchUp         = afterTouchUp
+    bool  _afterTouchDn         = afterTouchDn
+    bool  _touchUp              = false
+    bool  _touchDn              = false
+    if (not _afterTouchUp) and (thisPrice > _targetUpPrice)
+        _touchUp                := true
+        _afterTouchUp           := true
+        _afterTouchDn           := false
+        _lastRcdPrice4Touch     := thisPrice
+        _targetDnPrice          := _lastRcdPrice4Touch * (1+waveDnChg)
+    if (not _afterTouchDn) and (thisPrice < _targetDnPrice)
+        _touchDn                := true
+        _afterTouchUp           := false
+        _afterTouchDn           := true
+        _lastRcdPrice4Touch     := thisPrice
+        _targetUpPrice          := _lastRcdPrice4Touch * (1+waveUpChg)
+    if _afterTouchUp and (thisPrice > _lastRcdPrice4Touch)
+        _lastRcdPrice4Touch     := thisPrice
+        _targetDnPrice          := _lastRcdPrice4Touch * (1+waveDnChg)
+    if _afterTouchDn and (thisPrice < _lastRcdPrice4Touch)
+        _lastRcdPrice4Touch     := thisPrice
+        _targetUpPrice          := _lastRcdPrice4Touch * (1+waveUpChg)
+    [_touchUp, _touchDn, _afterTouchUp, _afterTouchDn, _lastRcdPrice4Touch, _targetUpPrice, _targetDnPrice]
+
+toCheckFromNdaysAgo =         input.int  (3  , 'toCheckFromNdaysAgo', group = 'touchUpDn' , display = display.none)
+MinWaveChg          =  0.01 * input.float(1  , 'MinWavePercent(%)'  , group = 'touchUpDn' , display = display.none, minval = 1)
+float minWaveUpChg = math.max(   MinWaveChg, 0)
+float minWaveDnChg = math.min(-1*MinWaveChg, 0)
+[avgUpChg, avgDnChg, waveUpChg, waveDnChg] = WaveUpDnChange(minWaveUpChg, minWaveDnChg, toCheckFromNdaysAgo)
+
+varip float lastRcdPrice4Touch  = open
+varip float targetUpPrice       = open * (1+waveUpChg)
+varip float targetDnPrice       = open * (1+waveDnChg)
+varip bool  afterTouchUp        = false
+varip bool  afterTouchDn        = false
+bool  touchUp   = false
+bool  touchDn   = false
+bool  exceedUp  = false
+bool  exceedDn  = false
+
+array<float> thisBarPriceArray = array.new<float>()
+array.push(thisBarPriceArray, close)
+varip bool halfRealTimeBarHandled = false
+if isHistoryBar or (not halfRealTimeBarHandled)
+    halfRealTimeBarHandled := isHalfRealTimeBar ? true : false
+    thisBarPriceArray := MakeThisBarPriceArray()
+for i = 0 to array.size(thisBarPriceArray)-1
+    float thisPrice = array.get(thisBarPriceArray, i)
+    touchUp     := false
+    touchDn     := false
+    exceedUp    := false
+    exceedDn    := false
+    [_touchUp, _touchDn, _afterTouchUp, _afterTouchDn, _lastRcdPrice4Touch, _targetUpPrice, _targetDnPrice] =
+     TouchUpDn(thisPrice, waveUpChg, waveDnChg, lastRcdPrice4Touch, targetUpPrice, targetDnPrice, afterTouchUp, afterTouchDn)
+    lastRcdPrice4Touch  := _lastRcdPrice4Touch
+    targetUpPrice       := _targetUpPrice
+    targetDnPrice       := _targetDnPrice
+    afterTouchUp        := _afterTouchUp
+    afterTouchDn        := _afterTouchDn
+    touchUp             := _touchUp
+    touchDn             := _touchDn
+    exceedUp            := thisPrice > targetUpPrice
+    exceedDn            := thisPrice < targetDnPrice
+
+
+plot(   avgUpChg*100 , "avgUpchg" , color.green , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(-1*avgDnChg*100 , "avgDnchg" , color.red   , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(   waveUpChg*100, "waveUpChg", color.green , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(-1*waveDnChg*100, "waveDnChg", color.red   , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+
+
+color color_close = switch
+    afterTouchUp and exceedUp       => color.green
+    afterTouchUp                    => color.rgb(193, 219, 193)
+    afterTouchDn and exceedDn       => color.red
+    afterTouchDn                    => color.rgb(222, 111, 111)
+    =>                                 color.blue
+color color_targetUpPrice = switch
+    not afterTouchUp                => color.green
+    =>                                 color.rgb(193, 219, 193)
+color color_targetDnPrice = switch
+    not afterTouchDn                => color.red
+    =>                                 color.rgb(222, 111, 111)
+
+plot(close, 'closeUpDn', color_close, display = display.none)
+plot(targetUpPrice, 'targetUpPrice', color_targetUpPrice, display = display.none)
+plot(targetDnPrice, 'targetDnPrice', color_targetDnPrice, display = display.none)
+
+//#endregion // touchUpDn
+
 
 
 

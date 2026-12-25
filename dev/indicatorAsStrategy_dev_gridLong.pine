@@ -1,12 +1,12 @@
 //@version=6
 indicator("dev_gridLong")
 
-import Victortian1987/wkFunctions/41 as wkFunc
+import Victortian1987/wkFunctions/44 as wkFunc
 
 const color color_green   = color.green
 const color color_reddd   = color.red
 
-bool isConfirmedBar = wkFunc.isConfirmedBar()
+[isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, onBarSequence, runningTimePeriod] = wkFunc.BarState()
 
 float upBarChg = close > open ? (high-low )/open : (high - open + close - low ) / open
 float dnBarChg = close < open ? (low -high)/open : (low  - open + close - high) / open
@@ -26,109 +26,84 @@ MinWaveChg          =  0.01 * input.float(1  , 'MinWavePercent(%)'  , group = 'c
 float minWaveUpChg = math.max(   MinWaveChg, emaUpBarChg)
 float minWaveDnChg = math.min(-1*MinWaveChg, emaDnBarChg)
 
-ValueUpDn(float val, float lastPeakVal, float lastRcdVal, bool lastIsUp, bool lastIsDn, float minWaveUpChg, float minWaveDnChg)=>
-    bool  repeatUp      = false
-    bool  repeatDn      = false
-    float newRcdVal     = na
-    float updateChange  = na
-    if lastIsUp and val > lastRcdVal
-        repeatUp        := true
-        newRcdVal       := val
-        updateChange    := (val - lastPeakVal) / lastPeakVal
-    if lastIsDn and val < lastRcdVal
-        repeatDn        := true
-        newRcdVal       := val
-        updateChange    := (val - lastPeakVal) / lastPeakVal
-    bool  newUp         = false
-    bool  newDn         = false
-    float newPeakVal    = na
-    float newChange     = na
-    if (not lastIsUp) and val > lastRcdVal * (1+minWaveUpChg)
-        newUp           := true
-        newPeakVal    := lastRcdVal
-        newChange       := (val - lastRcdVal) / lastRcdVal
-    if (not lastIsDn) and val < lastRcdVal * (1+minWaveDnChg)
-        newDn           := true
-        newPeakVal      := lastRcdVal
-        newChange       := (val - lastRcdVal) / lastRcdVal
-    [repeatUp, repeatDn, newRcdVal, updateChange, newUp, newDn, newPeakVal, newChange]
+[avgUpChg, avgDnChg, waveUpChg, waveDnChg] = wkFunc.WaveUpDnChange(minWaveUpChg, minWaveDnChg, toCheckFromNdaysAgo)
 
-TouchUpDn(float minWaveUpChg, float minWaveDnChg, simple float toCheckFromNdaysAgo)=>
-    simple int avgOverBarN = wkFunc.BarNbyDays(toCheckFromNdaysAgo)
-    varip array<float> upChangeArray        = array.new<float>()
-    varip array<float> dnChangeArray        = array.new<float>()
-    varip array <int>  upChangeTimeArray    = array.new<int>()
-    varip array <int>  dnChangeTimeArray    = array.new<int>()
-    varip float avgUpChg =  minWaveUpChg
-    varip float avgDnChg =  minWaveDnChg
-    varip float lastPeakPrice   = open
-    varip float lastRcdPrice    = open
-    varip bool  lastIsUp        = false
-    varip bool  lastIsDn        = false
-    float waveUpChg  =  wkFunc.WKEMA(avgUpChg, avgOverBarN)
-    float waveDnChg  =  wkFunc.WKEMA(avgDnChg, avgOverBarN)
-    if barstate.isconfirmed
-        array<float> thisBarOLHCArray   = wkFunc.MakeThisBarOLHCArray ()
-        bool upChangeArrayUpdated = false
-        bool dnChangeArrayUpdated = false
-        for i = 0 to array.size(thisBarOLHCArray) - 1
-            float thisPrice = array.get(thisBarOLHCArray, i)
-            [repeatUp, repeatDn, newRcdPrice, updateChange, newUp, newDn, newPeakPrice, newChange] = 
-               ValueUpDn(thisPrice, lastPeakPrice, lastRcdPrice, lastIsUp, lastIsDn, minWaveUpChg, minWaveDnChg)
-            if newUp
-                lastIsUp        := true
-                lastIsDn        := false
-                lastPeakPrice   := newPeakPrice
-                array.push(upChangeArray    , newChange )
-                array.push(upChangeTimeArray, time_close)
-                upChangeArrayUpdated := true
-            if newDn
-                lastIsUp        := false
-                lastIsDn        := true
-                lastPeakPrice   := newPeakPrice
-                array.push(dnChangeArray    , newChange)
-                array.push(dnChangeTimeArray, time_close)
-                dnChangeArrayUpdated := true
-            if repeatUp
-                lastRcdPrice := newRcdPrice
-                array.set(upChangeArray     , array.size(upChangeArray)     - 1, updateChange)
-                array.set(upChangeTimeArray , array.size(upChangeTimeArray) - 1, time_close  )
-                upChangeArrayUpdated := true
-            if repeatDn
-                lastRcdPrice := newRcdPrice
-                array.set(dnChangeArray     , array.size(dnChangeArray)     - 1, updateChange)
-                array.set(dnChangeTimeArray , array.size(dnChangeTimeArray) - 1, time_close  )
-                dnChangeArrayUpdated := true
-        int removeBeforeTime = time_close - math.ceil(toCheckFromNdaysAgo * 24 * 60 * 60 * 1000)
-        if array.size(upChangeArray) > 1 and array.get(upChangeTimeArray, 0) < removeBeforeTime or 
-           array.size(upChangeArray) > avgOverBarN
-            array.shift(upChangeArray)
-            array.shift(upChangeTimeArray)
-            upChangeArrayUpdated := true
-        if array.size(dnChangeArray) > 1 and array.get(dnChangeTimeArray, 0) < removeBeforeTime or 
-           array.size(dnChangeArray) > avgOverBarN
-            array.shift(dnChangeArray)
-            array.shift(dnChangeTimeArray)
-            dnChangeArrayUpdated := true
-        if upChangeArrayUpdated
-            avgUpChg := array.avg(upChangeArray)
-        if dnChangeArrayUpdated
-            avgDnChg :=  array.avg(dnChangeArray)
+varip float lastRcdPrice4Touch  = open
+varip float targetUpPrice       = open * (1+waveUpChg)
+varip float targetDnPrice       = open * (1+waveDnChg)
+varip bool  afterTouchUp        = false
+varip bool  afterTouchDn        = false
+bool  touchUp   = false
+bool  touchDn   = false
+bool  exceedUp  = false
+bool  exceedDn  = false
+
+array<float> thisBarPriceArray = array.new<float>()
+array.push(thisBarPriceArray, close)
+varip bool halfRealTimeBarHandled = false
+if isHistoryBar or (not halfRealTimeBarHandled)
+    halfRealTimeBarHandled := isHalfRealTimeBar ? true : false
+    thisBarPriceArray := wkFunc.MakeThisBarPriceArray()
+for i = 0 to array.size(thisBarPriceArray)-1
+    float thisPrice = array.get(thisBarPriceArray, i)
+    touchUp     := false
+    touchDn     := false
+    exceedUp    := false
+    exceedDn    := false
+    [_touchUp, _touchDn, _afterTouchUp, _afterTouchDn, _lastRcdPrice4Touch, _targetUpPrice, _targetDnPrice] =
+     wkFunc.TouchUpDn(thisPrice, waveUpChg, waveDnChg, lastRcdPrice4Touch, targetUpPrice, targetDnPrice, afterTouchUp, afterTouchDn)
+    lastRcdPrice4Touch  := _lastRcdPrice4Touch
+    targetUpPrice       := _targetUpPrice
+    targetDnPrice       := _targetDnPrice
+    afterTouchUp        := _afterTouchUp
+    afterTouchDn        := _afterTouchDn
+    touchUp             := _touchUp
+    touchDn             := _touchDn
+    exceedUp            := thisPrice > targetUpPrice
+    exceedDn            := thisPrice < targetDnPrice
 
 
-
-
-
-
-
-    [avgUpChg, avgDnChg, waveUpChg, waveDnChg]
-
-
-[avgUpchg, avgDnchg, waveUpChg, waveDnChg] = TouchUpDn(minWaveUpChg, minWaveDnChg, toCheckFromNdaysAgo)
-plot(   avgUpchg*100 , "avgUpchg" , color.green , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
-plot(-1*avgDnchg*100 , "avgDnchg" , color.red   , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(   avgUpChg*100 , "avgUpchg" , color.green , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+plot(-1*avgDnChg*100 , "avgDnchg" , color.red   , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
 plot(   waveUpChg*100, "waveUpChg", color.green , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
 plot(-1*waveDnChg*100, "waveDnChg", color.red   , style = plot.style_stepline , precision = 2, format = format.percent, display = display.none)
+
+
+color color_close = switch
+    afterTouchUp and exceedUp       => color.green
+    afterTouchUp                    => color.rgb(193, 219, 193)
+    afterTouchDn and exceedDn       => color.red
+    afterTouchDn                    => color.rgb(222, 111, 111)
+    =>                                 color.blue
+color color_targetUpPrice = switch
+    not afterTouchUp                => color.green
+    =>                                 color.rgb(193, 219, 193)
+color color_targetDnPrice = switch
+    not afterTouchDn                => color.red
+    =>                                 color.rgb(222, 111, 111)
+
+plot(close, 'close', color_close, display = display.none)
+plot(targetUpPrice, 'targetUpPrice', color_targetUpPrice, display = display.none)
+plot(targetDnPrice, 'targetDnPrice', color_targetDnPrice, display = display.none)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 BaseCoinSymbol   = input.symbol("CRYPTO:BTCUSD", group = "BaseCoin" , display = display.none)
@@ -186,19 +161,6 @@ if higherTimeframe != timeframe.main_period
     Bup2A       := _Bup2A
     Bdn2A       := _Bdn2A
 
-color color_rhoA2B      =  rhoA2B   > 0 ? color_green : color_reddd
-color color_rhoAup2B    =  rhoAup2B > 0 ? color_green : color_reddd
-color color_rhoAdn2B    =  rhoAdn2B > 0 ? color_green : color_reddd
-color color_rhoB2A      =  rhoB2A   > 0 ? color_green : color_reddd
-color color_rhoBup2A    =  rhoBup2A > 0 ? color_green : color_reddd
-color color_rhoBdn2A    =  rhoBdn2A > 0 ? color_green : color_reddd
-color color_A2B         =  A2B      > 0 ? color_green : color_reddd
-color color_Aup2B       =  Aup2B    > 0 ? color_green : color_reddd
-color color_Adn2B       =  Adn2B    > 0 ? color_green : color_reddd
-color color_B2A         =  B2A      > 0 ? color_green : color_reddd
-color color_Bup2A       =  Bup2A    > 0 ? color_green : color_reddd
-color color_Bdn2A       =  Bdn2A    > 0 ? color_green : color_reddd
-
 // color color_rhoA2B      =  rhoA2B   > 0 ? color_green : color_reddd
 // color color_rhoAup2B    =  rhoAup2B > 0 ? color_green : color_reddd
 // color color_rhoAdn2B    =  rhoAdn2B > 0 ? color_green : color_reddd
@@ -211,6 +173,7 @@ color color_Bdn2A       =  Bdn2A    > 0 ? color_green : color_reddd
 // color color_B2A         =  B2A      > 0 ? color_green : color_reddd
 // color color_Bup2A       =  Bup2A    > 0 ? color_green : color_reddd
 // color color_Bdn2A       =  Bdn2A    > 0 ? color_green : color_reddd
+
 // plot(rhoA2B      , 'rhoA2B'     , color_rhoA2B   , display = display.none)
 // plot(rhoAup2B    , 'rhoAup2B'   , color_rhoAup2B , display = display.none)
 // plot(rhoAdn2B    , 'rhoAdn2B'   , color_rhoAdn2B , display = display.none)  
@@ -223,6 +186,7 @@ color color_Bdn2A       =  Bdn2A    > 0 ? color_green : color_reddd
 // plot(B2A         , 'B2A'        , color_B2A      , display = display.none)
 // plot(Bup2A       , 'Bup2A'      , color_Bup2A    , display = display.none)
 // plot(Bdn2A       , 'Bdn2A'      , color_Bdn2A    , display = display.none)
+
 
 
 
