@@ -1,53 +1,22 @@
 //@version=6
 indicator("RHOAB")
 
-import Victortian1987/wkFunctions/18 as wkFunc
+import Victortian1987/wkFunctions/46 as wkFunc
 
-const color color_green   = color.green
-const color color_reddd   = color.red
-
-string BaseAsset_symbol  =  input.symbol("CRYPTO:BTCUSD" , "BaseAsset_symbol " , group = "symbols", display = display.none)
+string BaseAsset_symbol  =  input.symbol("CRYPTO:BTCUSD" , "BaseAsset_symbol " , group = "RHOAB", display = display.none)
 baseAsset_close =  request.security(BaseAsset_symbol, timeframe.main_period, close)
 
-higherBarN      = input.int(200, 'higherBarN')
-HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
-HigherTimeframeValid(simple string HigherTimeframe) =>
-    simple string higherTimeframe = switch HigherTimeframe
-        '30M'        => '30'
-        '1H'         => '60'
-        '2H'         => '120'
-        '3H'         => '180'
-        '4H'         => '240'
-        '5H'         => '300'
-        '8H'         => '480'
-        '12H'        => '720'
-        '1D'         => '1D'
-        '2D'         => '2D'
-        '1W'         => '1W'
-        'asChart'    => timeframe.main_period
-    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
-    simple int chartTimeFrameSeconds  = timeframe.in_seconds()
-    simple bool higherTimeframeValid  = switch
-        higherTimeframeSeconds < chartTimeFrameSeconds                                      => false
-        higherTimeframeSeconds % chartTimeFrameSeconds != 0                                 => false
-        // (86400 % higherTimeframeSeconds != 0) and (higherTimeframeSeconds % 86400 != 0)     => false
-        =>  true
-    if not higherTimeframeValid
-        runtime.error('HigherTimeframe not valid')
-    higherTimeframe
-simple string higherTimeframe = HigherTimeframeValid(HigherTimeframe)
-// CurrentOnHigherTimeframeClose(higherTimeframe) =>
-//     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
-//     time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
-
-
-
-
-[rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] = wkFunc.RHOAB(close, baseAsset_close, higherBarN)
-
-if higherTimeframe != timeframe.main_period
-    [_rhoA2B, _rhoAup2B, _rhoAdn2B, _rhoB2A, _rhoBup2A, _rhoBdn2A, _A2B, _Aup2B, _Adn2B, _B2A, _Bup2A, _Bdn2A] = 
-     request.security(syminfo.tickerid, higherTimeframe, [rhoA2B[1], rhoAup2B[1], rhoAdn2B[1], rhoB2A[1], rhoBup2A[1], rhoBdn2A[1], A2B[1], Aup2B[1], Adn2B[1], B2A[1], Bup2A[1], Bdn2A[1]], lookahead = barmerge.lookahead_on)
+higherBarN_RHOAB      = input.int(14, 'higherBarN', group = 'RHOAB')//, display = display.none)
+HigherTimeframe_RHOAB = input.string('1D', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D'], group = 'RHOAB')//, display = display.none)
+[higherTimeframe_RHOAB, higherOverBarN_RHOAB, higherTimeframeMulti_RHOAB] = wkFunc.HigherTimeframeValid(higherBarN_RHOAB, HigherTimeframe_RHOAB)
+[rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] =
+     wkFunc.RHOAB(close, baseAsset_close, higherBarN_RHOAB)
+if higherTimeframe_RHOAB != timeframe.main_period
+    [_rhoA2B, _rhoAup2B, _rhoAdn2B, _rhoB2A, _rhoBup2A, _rhoBdn2A, _A2B, _Aup2B, _Adn2B, _B2A, _Bup2A, _Bdn2A] = request.security (
+         syminfo.tickerid                                                                                                                       ,
+         higherTimeframe_RHOAB                                                                                                                  ,
+         [rhoA2B[1], rhoAup2B[1], rhoAdn2B[1], rhoB2A[1], rhoBup2A[1], rhoBdn2A[1], A2B[1], Aup2B[1], Adn2B[1], B2A[1], Bup2A[1], Bdn2A[1]]     ,
+         lookahead = barmerge.lookahead_on                                                                                                      )
     rhoA2B      := _rhoA2B
     rhoAup2B    := _rhoAup2B
     rhoAdn2B    := _rhoAdn2B
@@ -60,8 +29,29 @@ if higherTimeframe != timeframe.main_period
     B2A         := _B2A
     Bup2A       := _Bup2A
     Bdn2A       := _Bdn2A
+else
+    rhoA2B      := rhoA2B[1]
+    rhoAup2B    := rhoAup2B[1]
+    rhoAdn2B    := rhoAdn2B[1]
+    rhoB2A      := rhoB2A[1]
+    rhoBup2A    := rhoBup2A[1]
+    rhoBdn2A    := rhoBdn2A[1]
+    A2B         := A2B[1]
+    Aup2B       := Aup2B[1]
+    Adn2B       := Adn2B[1]
+    B2A         := B2A[1]
+    Bup2A       := Bup2A[1]
+    Bdn2A       := Bdn2A[1]
+simple int barN_RHOAB = math.min(higherBarN_RHOAB * higherTimeframeMulti_RHOAB, 672) // 最多取642K线平均, 30分钟线时正好14天
+float avgA2B      = wkFunc.WKSMA(A2B    , barN_RHOAB)
+float avgAup2B    = wkFunc.WKSMA(Aup2B  , barN_RHOAB)
+float avgAdn2B    = wkFunc.WKSMA(Adn2B  , barN_RHOAB)
+float avgB2A      = wkFunc.WKSMA(B2A    , barN_RHOAB)
+float avgBup2A    = wkFunc.WKSMA(Bup2A  , barN_RHOAB)
+float avgBdn2A    = wkFunc.WKSMA(Bdn2A  , barN_RHOAB)
 
-
+const color color_green   = color.green
+const color color_reddd   = color.red
 
 color color_rhoA2B      =  rhoA2B   > 0 ? color_green : color_reddd
 color color_rhoAup2B    =  rhoAup2B > 0 ? color_green : color_reddd
@@ -76,6 +66,13 @@ color color_B2A         =  B2A      > 0 ? color_green : color_reddd
 color color_Bup2A       =  Bup2A    > 0 ? color_green : color_reddd
 color color_Bdn2A       =  Bdn2A    > 0 ? color_green : color_reddd
 
+color color_avgA2B      =  avgA2B   > 0 ? color_green : color_reddd
+color color_avgAup2B    =  avgAup2B > 0 ? color_green : color_reddd
+color color_avgAdn2B    =  avgAdn2B > 0 ? color_green : color_reddd
+color color_avgB2A      =  avgB2A   > 0 ? color_green : color_reddd
+color color_avgBup2A    =  avgBup2A > 0 ? color_green : color_reddd
+color color_avgBdn2A    =  avgBdn2A > 0 ? color_green : color_reddd
+
 plot(rhoA2B      , 'rhoA2B'     , color_rhoA2B   , display = display.none)
 plot(rhoAup2B    , 'rhoAup2B'   , color_rhoAup2B , display = display.none)
 plot(rhoAdn2B    , 'rhoAdn2B'   , color_rhoAdn2B , display = display.none)  
@@ -88,6 +85,13 @@ plot(Adn2B       , 'Adn2B'      , color_Adn2B    , display = display.none)
 plot(B2A         , 'B2A'        , color_B2A      ) //, display = display.none)
 plot(Bup2A       , 'Bup2A'      , color_Bup2A    , display = display.none)
 plot(Bdn2A       , 'Bdn2A'      , color_Bdn2A    , display = display.none)
+plot(avgA2B      , 'avgA2B'     , color_avgA2B   , display = display.none)
+plot(avgAup2B    , 'avgAup2B'   , color_avgAup2B , display = display.none)
+plot(avgAdn2B    , 'avgAdn2B'   , color_avgAdn2B , display = display.none)
+plot(avgB2A      , 'avgB2A'     , color_avgB2A   , display = display.none)
+plot(avgBup2A    , 'avgBup2A'   , color_avgBup2A , display = display.none)
+plot(avgBdn2A    , 'avgBdn2A'   , color_avgBdn2A , display = display.none)
+
 
 
 

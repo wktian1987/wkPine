@@ -1,11 +1,41 @@
 //@version=6
-indicator("gridLong2", max_labels_count = 500)
+indicator("gridLong", max_labels_count = 500)
 
-import Victortian1987/wk/179    as WK
-import Victortian1987/wkBOT/8   as wkBOT  
-import Victortian1987/wkFunctions/30 as wkFunc
+import Victortian1987/wkFunctions/46 as wkFunc
+
+//#region // bot functions
+
+enum botGate 
+    TradeBot    = "TradeBot"
+    AllPrice    = "AllPrice"
+
+AddJsonNewLine(string logName, string log, string logs) =>
+    string newLog = log == "" ? "NA" : log
+    logs + '"' + logName + '" : "' + newLog + '" '
+AddJsonNewLine(string logName, float  log, string logs) =>
+    string result = ""
+    if na(log)
+        result := AddJsonNewLine(logName, "NA", logs)
+    if not na(log)
+        result := logs + '"' + logName + '" : ' + str.tostring(log)
+    result
+AddJsonNewLine(string logName, int    log, string logs) =>
+    string result = ""
+    if na(log)
+        result := AddJsonNewLine(logName, "NA", logs)
+    if not na(log)
+        result := logs + '"' + logName + '" : ' + str.tostring(log)
+    result
+AddJsonNewLine(string logName, bool   log, string logs) =>
+    logs + '"' + logName + '" : ' + str.tostring(log)
+
+//#endregion // bot functions
 
 //#region // inputs
+
+int operateTime  = barstate.isrealtime ? timenow : time_close
+
+[isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isInFullRealTimeBar, runningWell, onBarSequence, upTime] = wkFunc.BarState()
 
 StrategyOption  = input.string("bothWaveGrid" , options = ["onlyWave", "onlyGrid", "bothWaveGrid"] , group = "calculation" )
 simple bool tradeOption_onlyWave        = StrategyOption == "onlyWave"
@@ -32,21 +62,9 @@ overTimeBarN    = input.int   (50  , minval = 10  , group = "calculation" , disp
 OverTime2Times  = input.float (1.5 , minval = 1.5 , group = "calculation" , display = display.none, active = UseOverTime12AsLongShort0 == 'YES')
 simple int overTime2BarN = math.round(OverTime2Times * overTimeBarN)
 
-// 动态计算有效窗口：当 K 线数量不足 overTimeBarN 时，自动使用当前已有的全部 Bar 数量 (bar_index + 1)
-int effectiveOverTimeBarN  = math.min(bar_index + 1, overTimeBarN )
-int effectiveOverTime2BarN = math.min(bar_index + 1, overTime2BarN)
+weightOption     = input.enum(wkFunc.AvgWeightOptionEnum.NORMAL, group = "calculation" , display = display.none)
 
-weightOption     = input.enum(WK.ENUM_WeightOption.LINEAR, group = "calculation" , display = display.none)
-WeightWithVolume = input.string("YES" , options = ["YES", "NO"], group = "calculation", display = display.none )
-simple bool weightWithVolume = WeightWithVolume == "YES"
 
-MinWavePercent  = input.float(-0.1, "MinWavePercent(%)" , group = "calculation" , display = display.none, tooltip = "当值>0时起效, 当值<0时, 其绝对值表示最小有效值; 0.05%是一般合约的手续费, 如果需要填入的话, 需要至少大于2*0.05=0.1") / 100
-avgChgLengthTimes = input.int(2, group = "calculation" , display = display.none, tooltip = "计算均值时用几倍的overTimeBarN")
-
-if barstate.isfirst and MinWavePercent < 0.1 / 100 and MinWavePercent > -0.1 / 100
-    runtime.error("MinWavePercent should be > 0.1 or < -0.1")
-WaveUpChg = input.float(0 , "WaveUpChgPercent(%)" , minval = 0 , group = "calculation" , display = display.none, tooltip = "当值>0时起效") / 100
-WaveDnChg = input.float(0 , "WaveDnChgPercent(%)" , minval = 0 , group = "calculation" , display = display.none, tooltip = "当值>0时起效") / 100
 
 
 InFund                  = input.float(0                                                     , group = "trading options" , display = display.none , tooltip = "<0时, 表示相当于此时的InFund量的InCoin")
@@ -71,29 +89,28 @@ BasicLowToSell          = input.float(-1                                        
 BaseCoin                = input.symbol("CRYPTO:BTCUSD"                                      , group = "trading options" , display = display.none)
 BaseCoinHaircut         = input.float(0.95                                                  , group = "trading options" , display = display.none)
 
-[baseCoinPrice_open, baseCoinPrice_high, baseCoinPrice_low, baseCoinPrice] = request.security(BaseCoin  , timeframe.main_period, [open, high, low, close])
+[baseCoinPrice_open, baseCoinPrice_high, baseCoinPrice_low, baseCoinPrice_close] = request.security(BaseCoin  , timeframe.main_period, [open, high, low, close])
 
 SpotSymbol              = input.symbol("CRYPTO:BTCUSD"                                      , group = "trading options" , display = display.none)
 [spotPrice_open    , spotPrice_high    , spotPrice_low    , spotPrice    ] = request.security(SpotSymbol, timeframe.main_period, [open, high, low, close])
 float difSpot = close - spotPrice
-float emaDifSpot = ta.ema(difSpot, overTimeBarN)
-float emaPrice  = ta.ema(close, overTimeBarN)
+float emaDifSpot = wkFunc.WKEMA(difSpot, overTimeBarN)
+float emaPrice  = wkFunc.WKEMA(close, overTimeBarN)
 bool  difSpotLong = difSpot > emaDifSpot
 plot(emaPrice , "emaPricedifSpotLong", difSpotLong ? color.new(color.green, 50) :color.new(color.red, 50) , style = plot.style_stepline , display = display.none)
-
 
 
 if barstate.isfirst and ( math.abs(stopRate4C) < math.abs(notStop4C) or math.abs(stopRate4F) < math.abs(notStop4F) )
     runtime.error("stopRate4F, StopRate4C, notStop4F, notStop4C input error")
 
-tradeFromYear           = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , group = "tradeFrom" , display = display.none    )
+tradeFromYear           = input.int   (2026 , "Y" , minval = 1970 , maxval = 2030 , group = "tradeFrom" , display = display.none    )
 tradeFromMonth          = input.int   (1    , "M" , minval = 1    , maxval = 12   , group = "tradeFrom" , display = display.none    )
 tradeFromDay            = input.int   (1    , "D" , minval = 1    , maxval = 31   , group = "tradeFrom" , display = display.none    )
 tradeFromH              = input.int   (0    , "H" , minval = 0    , maxval = 23   , group = "tradeFrom" , display = display.none    )
 tradeFromM              = input.int   (0    , "M" , minval = 0    , maxval = 59   , group = "tradeFrom" , display = display.none    )
 tradeFromUTC            = input.int   (8    , "+" , minval = 0    , maxval = 12   , group = "tradeFrom" , display = display.none    )
 
-tradeToYear             = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , group = "tradeTo"   , display = display.none    )
+tradeToYear             = input.int   (2026 , "Y" , minval = 1970 , maxval = 2030 , group = "tradeTo"   , display = display.none    )
 tradeToMonth            = input.int   (12   , "M" , minval = 1    , maxval = 12   , group = "tradeTo"   , display = display.none    )
 tradeToDay              = input.int   (31   , "D" , minval = 1    , maxval = 31   , group = "tradeTo"   , display = display.none    )
 tradeToH                = input.int   (0    , "H" , minval = 0    , maxval = 23   , group = "tradeTo"   , display = display.none    )
@@ -102,7 +119,6 @@ tradeToUTC              = input.int   (8    , "+" , minval = 0    , maxval = 12 
 
 simple int tradeFrom    = timestamp("UTC+" + str.tostring(tradeFromUTC)   , tradeFromYear   , tradeFromMonth   , tradeFromDay   , tradeFromH   , tradeFromM   , 0)
 simple int tradeTo      = timestamp("UTC+" + str.tostring(tradeToUTC)     , tradeToYear     , tradeToMonth     , tradeToDay     , tradeToH     , tradeToM     , 0)
-int        operateTime  = barstate.isrealtime ? timenow : time
 bool       inTradeTime  = operateTime >= tradeFrom and operateTime < tradeTo ? true : false
 // plot(operateTime, "operateTime")
 
@@ -130,13 +146,7 @@ if inTradeTime and na(inFund) and na(inCoin) and na(allInFund) and na(allInCoin)
 // plot(allInFund, "allInFund")
 // plot(allInCoin, "allInCoin")
 
-var int thisScriptStartTime  =  timenow
-var int thisScriptStartBarX  =  na
-if na(thisScriptStartBarX) and barstate.isrealtime
-    thisScriptStartBarX  := bar_index
-int     upTime                  = barstate.isrealtime ? timenow - thisScriptStartTime : na
-bool    isInFullRealTimeBar     = barstate.isrealtime and bar_index > thisScriptStartBarX
-// plot(upTime, "upTime")
+
 
 maxAlertPercent = input.float(0.1, "maxAlertPercent(%)", minval = 0.1, step = 0.1, group = "TradingBotAlert", display = display.none) / 100
 enum TradingBot 
@@ -159,114 +169,9 @@ enum TradingBot
     TradingBot_17 = "TradingBot_17"
     TradingBot_18 = "TradingBot_18"
     TradingBot_19 = "TradingBot_19"
-fromTVcheck     = input.string("wkTValert"                , group = "TradingBotAlert" , display = display.none, active = false)
-botGate         = input.enum  (wkBOT.botGate.TradeBot     , group = "TradingBotAlert" , display = display.none, active = false)
-botNumber       = input.enum  (TradingBot.TradingBot_01   , group = "TradingBotAlert" , display = display.none)
-
-varip string basicSettingsJson = ""
-if barstate.isfirst
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("TradingSymbol"              ,   syminfo.tickerid                , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("barTimeframe"               ,   timeframe.multiplier            , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("StrategyOption"             ,   StrategyOption                  , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("BuyLongShort"               ,   BuyLongShort                    , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("useOverOCAsLongShort0"      ,   useOverOCAsLongShort0           , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("useOverTime12AsLongShort0"  ,   useOverTime12AsLongShort0       , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("useWaveUpDnAsLongShort0"    ,   useWaveUpDnAsLongShort0         , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("useVolumeAsLongShort1"      ,   useVolumeAsLongShort1           , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("overTimeBarN"               ,   overTimeBarN                    , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("OverTime2Times"             ,   OverTime2Times                  , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("weightOption"               ,   str.tostring(weightOption)      , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("WeightWithVolume"           ,   str.tostring(WeightWithVolume)  , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("MinWavePercent"             ,   MinWavePercent                  , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("avgChgLengthTimes"          ,   avgChgLengthTimes               , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("leverage"                   ,   leverage                        , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("MaxGrid"                    ,   MaxGrid                         , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("difficultyCoefficient"      ,   difficultyCoefficient           , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("notBuyCloseToRndHghStep"    ,   notBuyCloseToRndHghStep         , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("notBuyCloseToRndLowStep"    ,   notBuyCloseToRndLowStep         , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("mustSellProfitStep"         ,   mustSellProfitStep              , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("cutTooHghPower"             ,   cutTooHghPower                  , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("closeToLiquid"              ,   closeToLiquid                   , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("stopRate4F"                 ,   stopRate4F                      , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("stopRate4C"                 ,   stopRate4C                      , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("notStop4F"                  ,   notStop4F                       , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("notStop4C"                  ,   notStop4C                       , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("coinProfitLimit"            ,   coinProfitLimit                 , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("fundProfitLimit"            ,   fundProfitLimit                 , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("BaseCoin"                   ,   BaseCoin                        , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("fromTVcheck"                ,   fromTVcheck                     , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("botGate"                    ,   str.tostring(botGate)           , basicSettingsJson) + ','   +  '\n'
-    basicSettingsJson  :=  wkBOT.AddJsonNewLine("botNumber"                  ,   str.tostring(botNumber)         , basicSettingsJson) + ','   +  '\n'
-
-
-//#endregion
-
-
-//#region //functions
-easyBarAverage(float v, float latestRatio = 0.5) =>
-    var float lastAvg = v
-    float currentAvg = latestRatio * v + (1-latestRatio) * lastAvg
-    if barstate.isconfirmed
-        lastAvg := currentAvg
-    currentAvg
-allBarsValue(float realV, float firstV) =>
-    varip float lastRealV = na
-    if not na(realV)
-        lastRealV := realV
-    nz(realV, nz(lastRealV, firstV))
-
-GetThisBarPriceArrays(float MinChgPct = 0.001) =>
-    float priceTraceLength = 2 * (high-low) - math.abs(close-open)
-    float minChgPct = math.min(MinChgPct, priceTraceLength / close / 10)
-    float eachStep  = close * minChgPct
-    float stop_1 = close > open ? low  : high
-    float stop_2 = close > open ? high : low
-    int traceSign_1 = close > open ? -1 :  1
-    int traceSign_2 = close > open ?  1 : -1
-    int traceSign_3 = traceSign_1
-    
-    array<float> barPrices  =  array.new<float>()
-
-    float targetStop = open
-    array.push(barPrices, targetStop)
-    
-    targetStop  += traceSign_1 * eachStep
-    while close > open ? targetStop > stop_1 : targetStop < stop_1
-        array.push(barPrices, targetStop)
-        targetStop += traceSign_1 * eachStep
-    targetStop := stop_1
-    array.push(barPrices, targetStop)
-
-    targetStop += traceSign_2 * eachStep
-    while close > open ? targetStop < stop_2 : targetStop > stop_2
-        array.push(barPrices, targetStop)
-        targetStop += traceSign_2 * eachStep
-    targetStop := stop_2
-    array.push(barPrices, targetStop)
-
-    targetStop += traceSign_3 * eachStep
-    while close > open ? targetStop > close : targetStop < close
-        array.push(barPrices, targetStop)
-        targetStop += traceSign_3 * eachStep
-    targetStop := close
-    array.push(barPrices, targetStop)
-
-    barPrices
-
-    
-// if barstate.isconfirmed
-//     array<float> barPrices = GetThisBarPriceArrays()
-
-//     float step_1 = close > open ? low  : high
-//     float step_2 = close > open ? high : low
-
-//     string thisAlert = (close > open ? 'isUp:' : 'isDown:' ) + '\n'
-//     thisAlert += '[' + str.tostring(open) + ',' + str.tostring(step_1) + ',' + str.tostring(step_2) + ',' + str.tostring(close) +  ']' + '\n'
-//     thisAlert += 'barPrices:' + '\n'
-//     thisAlert += str.tostring(barPrices)
-
-//     alert(thisAlert)
-
+fromTVcheck     = input.string("wkTValert"                , group = "TradingBotAlert" , display = display.none, active = false  )
+botGate         = input.enum  (botGate.TradeBot           , group = "TradingBotAlert" , display = display.none, active = false  )
+botNumber       = input.enum  (TradingBot.TradingBot_01   , group = "TradingBotAlert" , display = display.none                  )
 
 //#endregion
 
@@ -274,7 +179,13 @@ GetThisBarPriceArrays(float MinChgPct = 0.001) =>
 //#region // running status
 // plot(close , "closePrice" , style = plot.style_stepline , display = display.none)
 
-array<float> thisBarPrices = GetThisBarPriceArrays()
+
+
+
+
+// 动态计算有效窗口：当 K 线数量不足 overTimeBarN 时，自动使用当前已有的全部 Bar 数量 (bar_index + 1)
+int effectiveOverTimeBarN  = math.min(onBarSequence, overTimeBarN )
+int effectiveOverTime2BarN = math.min(onBarSequence, overTime2BarN)
 
 // 获取资金费率
 // 优先尝试：当前交易所和当前标的
@@ -286,16 +197,11 @@ float frSecondary = request.security(secondFrSymbol, timeframe.main_period, clos
 float fundingRate = not na(frPrimary) ? frPrimary : (not na(frSecondary) ? frSecondary : 0.0001)
 // plot(fundingRate, "fundingRate", precision = 5 , style = plot.style_stepline , display = display.none)
 
-float  roundHgh    =  ta.highest(high ,  effectiveOverTimeBarN)
-float  roundLow    =   ta.lowest(low  ,  effectiveOverTimeBarN)
-float  roundHgh_1  =  ta.highest(high ,  effectiveOverTimeBarN-1)
-float  roundLow_1  =   ta.lowest(low  ,  effectiveOverTimeBarN-1)
-// GetThisBarHghLow(array<float> thisBarPrices, int priceIndex) => 
-
-if na(roundHgh)
-    roundHgh := high
-if na(roundLow)
-    roundLow := low
+// roundHgh , roundLow
+float  roundHgh  =  ta.highest(high ,  effectiveOverTimeBarN)
+float  roundLow  =   ta.lowest(low  ,  effectiveOverTimeBarN)
+roundHgh := nz(roundHgh, high)
+roundLow := nz(roundLow, low)
 float  HghLow    =  roundHgh / roundLow
 float  smaHghLow =  ta.sma(HghLow, effectiveOverTimeBarN)
 // plot(roundHgh   , "roundHgh"                 , style = plot.style_stepline , display = display.none)
@@ -303,78 +209,53 @@ float  smaHghLow =  ta.sma(HghLow, effectiveOverTimeBarN)
 // plot(HghLow     , "HghLow"   , precision = 4 , style = plot.style_stepline , display = display.none)
 // plot(smaHghLow  , "smaHghLow", precision = 4 , style = plot.style_stepline , display = display.none)
 
-float basicLowToBuy   =  BasicLowToBuy  > 0 ? BasicLowToBuy  : roundLow
-float basicHghToBuy   =  BasicHghToBuy  > 0 ? BasicHghToBuy  : roundHgh
-float basicLowToSell  =  BasicLowToSell > 0 ? BasicLowToSell : roundLow
 
 
-// 计算 Adn2B 
-// 实际上只在计算币做U本位本金时有用
 
-// 获取收益率数据
-float retFR = ta.change(fundingRate) / fundingRate[1]
-float retA  = ta.change(close) / close[1]
-float retB  = ta.change(baseCoinPrice) / baseCoinPrice[1]
-retFR := nz(retFR   , 0)
-retA  := nz(retA    , 0)
-retB  := nz(retB    , 0)
-
-bool  isAup     =  retA > 0
-bool  isAdn     =  retA < 0
-bool  isBup     =  retB > 0
-bool  isBdn     =  retB < 0
-
-float retA_Aup    =  isAup  ?  retA  :  na
-float retA_Adn    =  isAdn  ?  retA  :  na
-float retB_Aup    =  isAup  ?  retB  :  na
-float retB_Adn    =  isAdn  ?  retB  :  na
-
-float retA_Bup    =  isBup  ?  retA  :  na
-float retA_Bdn    =  isBdn  ?  retA  :  na
-float retB_Bup    =  isBup  ?  retB  :  na
-float retB_Bdn    =  isBdn  ?  retB  :  na
-
-// 计算相关性 (Rho)
-
-float rhoA2B      = allBarsValue(ta.correlation(retB     , retA     , overTimeBarN) , 1)
-float rhoAup2B    = allBarsValue(ta.correlation(retB_Aup , retA_Aup , overTimeBarN) , 1)
-float rhoAdn2B    = allBarsValue(ta.correlation(retB_Adn , retA_Adn , overTimeBarN) , 1)
-float rhoB2A      = allBarsValue(ta.correlation(retA     , retB     , overTimeBarN) , 1)
-float rhoBup2A    = allBarsValue(ta.correlation(retA_Bup , retB_Bup , overTimeBarN) , 1)
-float rhoBdn2A    = allBarsValue(ta.correlation(retA_Bdn , retB_Bdn , overTimeBarN) , 1)
-
-// 实际上 rhoA2B == rhoB2A
-
-// 计算波动率 (Standard Deviation)
-float stdFR       = ta.stdev(retFR    , overTimeBarN)
-float stdA        = ta.stdev(retA     , overTimeBarN)
-float stdB        = ta.stdev(retB     , overTimeBarN)
-
-float stdA_Aup    = ta.stdev(retA_Aup , overTimeBarN)
-float stdA_Adn    = ta.stdev(retA_Adn , overTimeBarN)
-float stdB_Aup    = ta.stdev(retB_Aup , overTimeBarN)
-float stdB_Adn    = ta.stdev(retB_Adn , overTimeBarN)
-
-float stdA_Bup    = ta.stdev(retA_Bup , overTimeBarN)
-float stdA_Bdn    = ta.stdev(retA_Bdn , overTimeBarN)
-float stdB_Bup    = ta.stdev(retB_Bup , overTimeBarN)
-float stdB_Bdn    = ta.stdev(retB_Bdn , overTimeBarN)
-
-// 计算 amplify
-float      A2B      =  allBarsValue( rhoA2B   * (stdB     /     stdA      ) , 1)
-float      Aup2B    =  allBarsValue( rhoAup2B * (stdB_Aup /     stdA_Aup  ) , 1)
-float      Adn2B    =  allBarsValue( rhoAdn2B * (stdB_Adn /     stdA_Adn  ) , 1)
-float      B2A      =  allBarsValue( rhoB2A   * (stdA     /     stdB      ) , 1)
-float      Bup2A    =  allBarsValue( rhoBup2A * (stdA_Bup /     stdB_Bup  ) , 1)
-float      Bdn2A    =  allBarsValue( rhoBdn2A * (stdA_Bdn /     stdB_Bdn  ) , 1)
-
-
-float   avgA2B      =  allBarsValue( ta.ema(A2B    , overTimeBarN) , 1)
-float   avgAup2B    =  allBarsValue( ta.ema(Aup2B  , overTimeBarN) , 1)
-float   avgAdn2B    =  allBarsValue( ta.ema(Adn2B  , overTimeBarN) , 1)
-float   avgB2A      =  allBarsValue( ta.ema(B2A    , overTimeBarN) , 1)
-float   avgBup2A    =  allBarsValue( ta.ema(Bup2A  , overTimeBarN) , 1)
-float   avgBdn2A    =  allBarsValue( ta.ema(Bdn2A  , overTimeBarN) , 1)
+// 计算 Adn2B 实际上只在计算币做U本位本金时有用
+higherBarN_RHOAB      = input.int(14, 'higherBarN', group = 'RHOAB', display = display.none)
+HigherTimeframe_RHOAB = input.string('1D', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D'], group = 'RHOAB', display = display.none)
+[higherTimeframe_RHOAB, higherOverBarN_RHOAB, higherTimeframeMulti_RHOAB] = wkFunc.HigherTimeframeValid(higherBarN_RHOAB, HigherTimeframe_RHOAB)
+[rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] =
+     wkFunc.RHOAB(close, baseCoinPrice_close, higherBarN_RHOAB)
+if higherTimeframe_RHOAB != timeframe.main_period
+    [_rhoA2B, _rhoAup2B, _rhoAdn2B, _rhoB2A, _rhoBup2A, _rhoBdn2A, _A2B, _Aup2B, _Adn2B, _B2A, _Bup2A, _Bdn2A] = request.security (
+         syminfo.tickerid                                                                                                                       ,
+         higherTimeframe_RHOAB                                                                                                                  ,
+         [rhoA2B[1], rhoAup2B[1], rhoAdn2B[1], rhoB2A[1], rhoBup2A[1], rhoBdn2A[1], A2B[1], Aup2B[1], Adn2B[1], B2A[1], Bup2A[1], Bdn2A[1]]     ,
+         lookahead = barmerge.lookahead_on                                                                                                      )
+    rhoA2B      := _rhoA2B
+    rhoAup2B    := _rhoAup2B
+    rhoAdn2B    := _rhoAdn2B
+    rhoB2A      := _rhoB2A
+    rhoBup2A    := _rhoBup2A
+    rhoBdn2A    := _rhoBdn2A
+    A2B         := _A2B
+    Aup2B       := _Aup2B
+    Adn2B       := _Adn2B
+    B2A         := _B2A
+    Bup2A       := _Bup2A
+    Bdn2A       := _Bdn2A
+else
+    rhoA2B      := rhoA2B[1]
+    rhoAup2B    := rhoAup2B[1]
+    rhoAdn2B    := rhoAdn2B[1]
+    rhoB2A      := rhoB2A[1]
+    rhoBup2A    := rhoBup2A[1]
+    rhoBdn2A    := rhoBdn2A[1]
+    A2B         := A2B[1]
+    Aup2B       := Aup2B[1]
+    Adn2B       := Adn2B[1]
+    B2A         := B2A[1]
+    Bup2A       := Bup2A[1]
+    Bdn2A       := Bdn2A[1]
+simple int barN_RHOAB = math.min(higherBarN_RHOAB * higherTimeframeMulti_RHOAB, 672) // 最多取642K线平均, 30分钟线时正好14天
+float avgA2B      = wkFunc.WKSMA(A2B    , barN_RHOAB)
+float avgAup2B    = wkFunc.WKSMA(Aup2B  , barN_RHOAB)
+float avgAdn2B    = wkFunc.WKSMA(Adn2B  , barN_RHOAB)
+float avgB2A      = wkFunc.WKSMA(B2A    , barN_RHOAB)
+float avgBup2A    = wkFunc.WKSMA(Bup2A  , barN_RHOAB)
+float avgBdn2A    = wkFunc.WKSMA(Bdn2A  , barN_RHOAB)
 
 // plot(A2B        , "A2B"     , precision = 1 , style = plot.style_stepline , display = display.none)
 // plot(Aup2B      , "Aup2B"   , precision = 1 , style = plot.style_stepline , display = display.none)
@@ -389,95 +270,46 @@ float   avgBdn2A    =  allBarsValue( ta.ema(Bdn2A  , overTimeBarN) , 1)
 // plot(avgBup2A   , "avgBup2A", precision = 1 , style = plot.style_stepline , display = display.none)
 // plot(avgBdn2A   , "avgBdn2A", precision = 1 , style = plot.style_stepline , display = display.none)
 
-
 // 计算 minWavePercent
-float barPriceChange = math.abs(high-low) / open
-float _avgBarPriceChange    = ta.ema(barPriceChange, overTimeBarN)
-float __avgBarPriceChange   = na(_avgBarPriceChange) and (bar_index < 2 * overTimeBarN) ? easyBarAverage(barPriceChange) : _avgBarPriceChange
-float avgBarPriceChange     = allBarsValue(_avgBarPriceChange, __avgBarPriceChange)
-float minWavePercent = MinWavePercent > 0 ? MinWavePercent : math.max(avgBarPriceChange, math.abs(MinWavePercent))
-plot(minWavePercent  , "minWavePercent" , precision = 4 , style = plot.style_stepline , display = display.none)
-// plot(-1*minWavePercent  , "dnWaveLimit" , precision = 4 , style = plot.style_stepline , display = display.none)
+toCheckFromNdaysAgo =         input.int  (3  , 'toCheckFromNdaysAgo', group = 'waveUpDn' , display = display.none)
+MinWavePercent      =  0.01 * input.float(1  , 'MinWavePercent(%)'  , group = 'waveUpDn' , display = display.none, minval = 1)
 
-
-// 计算 waveUpChg, waveDnChg
-var bool  isUpLastRcd = close > open
-var float chngLastRcd = isUpLastRcd ? minWavePercent : -1 * minWavePercent
-var float recordOpen  = open
-float chgCheckPrice   = isInFullRealTimeBar ? close : (close > open ? high : low)
-float crtTrendChange  = (chgCheckPrice - recordOpen) / recordOpen
-bool  isUpToThisClose = crtTrendChange > 0
-
-bool repeatLastRecordTrend = isUpToThisClose == isUpLastRcd
-float thisChange = na
-bool  removeLastRcd = false
-if repeatLastRecordTrend
-    thisChange          :=  crtTrendChange + chngLastRcd
-    removeLastRcd       :=  true
-    recordOpen          :=  chgCheckPrice
-    chngLastRcd         :=  thisChange
-
-int  diffBarAsOne  = 0
-if not repeatLastRecordTrend and math.abs(crtTrendChange) > minWavePercent
-    diffBarAsOne        :=  1
-    isUpLastRcd         :=  isUpToThisClose
-    thisChange          :=  crtTrendChange
-    recordOpen          :=  chgCheckPrice
-    chngLastRcd         :=  thisChange
-
-plot(thisChange, "thisChange" , thisChange > 0 ? color.green : color.red , precision = 4 , style = plot.style_stepline , display = display.none)
-
-float  isDiffRatio  = ta.ema(diffBarAsOne   , overTimeBarN)
-// plot(isDiffRatio, "isDiffRatio", precision = 2 , style = plot.style_stepline , display = display.none)
-
-var array<float> upChangeMarks  =  array.new<float>()
-var array<float> dnChangeMarks  =  array.new<float>()
-if thisChange > 0
-    array.push(dnChangeMarks, na)
-    array.push(upChangeMarks, thisChange)
-    if repeatLastRecordTrend and array.size(upChangeMarks) > 1
-        array.set(upChangeMarks, array.size(upChangeMarks) - 2, na)
-if thisChange < 0
-    array.push(upChangeMarks, na)
-    array.push(dnChangeMarks, thisChange)
-    if repeatLastRecordTrend and array.size(dnChangeMarks) > 1
-        array.set(dnChangeMarks, array.size(dnChangeMarks) - 2, na)
-if na(thisChange)
-    array.push(upChangeMarks, na)
-    array.push(dnChangeMarks, na)
-simple int avgChgLength = avgChgLengthTimes * overTimeBarN
-if array.size(upChangeMarks) > avgChgLength
-    array.shift(upChangeMarks)
-if array.size(dnChangeMarks) > avgChgLength
-    array.shift(dnChangeMarks)
-
-float avg_up_chg = array.avg(upChangeMarks)
-float avg_dn_chg = array.avg(dnChangeMarks)
-color avg_chg_color = math.abs(avg_up_chg) > math.abs(avg_dn_chg) ? color.green : color.red 
-plot(avg_up_chg, "avg_up_chg", avg_chg_color, style = plot.style_stepline , precision = 4 , display = display.none)
-plot(avg_dn_chg, "avg_dn_chg", avg_chg_color, style = plot.style_stepline , precision = 4 , display = display.none)
-float waveUpChg  =  WaveUpChg > 0 ?      WaveUpChg : allBarsValue(ta.ema(avg_up_chg, overTimeBarN) ,      minWavePercent)
-float waveDnChg  =  WaveDnChg > 0 ? -1 * WaveDnChg : allBarsValue(ta.ema(avg_dn_chg, overTimeBarN) , -1 * minWavePercent)
-color waveChg_color = math.abs(waveUpChg) > math.abs(waveDnChg) ? color.green : color.red 
-plot(waveUpChg, "waveUpChg", waveChg_color, style = plot.style_stepline , precision = 4 , display = display.none)
-plot(waveDnChg, "waveDnChg", waveChg_color, style = plot.style_stepline , precision = 4 , display = display.none)
+float upBarChg = close > open ? (high-low )/open : (high - open + close - low ) / open
+float dnBarChg = close < open ? (low -high)/open : (low  - open + close - high) / open
+simple int oneDayBars = math.min(wkFunc.BarNbyDays(1), 100) // 取1天内的均值, 最多100根K线
+float EmaUpBarChg = wkFunc.WKEMA(upBarChg, oneDayBars)
+float EmaDnBarChg = wkFunc.WKEMA(dnBarChg, oneDayBars)
+var float emaUpBarChg = na
+var float emaDnBarChg = na
+if isConfirmedBar
+    emaUpBarChg := EmaUpBarChg
+    emaDnBarChg := EmaDnBarChg
+float minWaveUpChg = math.max(   MinWavePercent, emaUpBarChg)
+float minWaveDnChg = math.min(-1*MinWavePercent, emaDnBarChg)
+[avgUpChg, avgDnChg, waveUpChg, waveDnChg] = wkFunc.WaveUpDnChange(minWaveUpChg, minWaveDnChg, toCheckFromNdaysAgo)
+color color_avgUpChg = math.abs(avgUpChg) > math.abs(avgDnChg) ? color.green : color.red 
+plot(avgUpChg, "avgUpChg", color_avgUpChg, style = plot.style_stepline , precision = 4 , display = display.none)
+plot(avgDnChg, "avgDnChg", color_avgUpChg, style = plot.style_stepline , precision = 4 , display = display.none)
+color color_waveUpChg = math.abs(waveUpChg) > math.abs(waveDnChg) ? color.green : color.red 
+plot(waveUpChg, "waveUpChg", color_waveUpChg, style = plot.style_stepline , precision = 4 , display = display.none)
+plot(waveDnChg, "waveDnChg", color_waveUpChg, style = plot.style_stepline , precision = 4 , display = display.none)
 
 // 计算 inLong, inShort
-float oMA     =  WK.GetWeightedAverageValue(close , effectiveOverTimeBarN , weightOption , weightWithVolume, false )
-float cMA     =  WK.GetWeightedAverageValue(close , effectiveOverTimeBarN , weightOption , weightWithVolume, true  )
-oMA := allBarsValue(oMA, easyBarAverage(close, 0.25))
-cMA := allBarsValue(cMA, easyBarAverage(close, 0.75))
+float oMA     =  wkFunc.WKWEIGHTEDMA(close, overTimeBarN, weightOption, false)
+float cMA     =  wkFunc.WKWEIGHTEDMA(close, overTimeBarN, weightOption, true )
+oMA := wkFunc.LatestValidValueIfNaThenDefault(oMA, close)
+cMA := wkFunc.LatestValidValueIfNaThenDefault(cMA, close)
 plot(oMA , "oMA"   , cMA > oMA ? color.new(color.green, 50) :color.new(color.red, 50) , style = plot.style_stepline , display = display.none)
 plot(cMA , "cMA"   , cMA > oMA ? color.new(color.green, 50) :color.new(color.red, 50) , style = plot.style_stepline , display = display.none)
 
-float v_oMA   =  WK.GetWeightedAverageValue(volume , effectiveOverTimeBarN, weightOption , false, false )
-float v_cMA   =  WK.GetWeightedAverageValue(volume , effectiveOverTimeBarN, weightOption , false, true  )
-v_oMA := allBarsValue(v_oMA, easyBarAverage(volume, 0.25))
-v_cMA := allBarsValue(v_cMA, easyBarAverage(volume, 0.75))
+float v_oMA   =  wkFunc.WKWEIGHTEDMA(volume, overTimeBarN, weightOption, false )
+float v_cMA   =  wkFunc.WKWEIGHTEDMA(volume, overTimeBarN, weightOption, true  )
+v_oMA := wkFunc.LatestValidValueIfNaThenDefault(v_oMA, volume)
+v_cMA := wkFunc.LatestValidValueIfNaThenDefault(v_cMA, volume)
 // plot(v_oMA, 'v_oMA', v_cMA > v_oMA ? color.green : color.red , display = display.none)
 // plot(v_cMA, 'v_cMA', v_cMA > v_oMA ? color.green : color.red , display = display.none)
-float overTime2MA   =  WK.GetWeightedAverageValue(close , effectiveOverTime2BarN , weightOption , weightWithVolume, true  )
-float overTime1MA   =  WK.GetWeightedAverageValue(close , effectiveOverTimeBarN  , weightOption , weightWithVolume, true  )
+float overTime2MA   =  wkFunc.WKWEIGHTEDMA(close, overTime2BarN, weightOption,  true )
+float overTime1MA   =  wkFunc.WKWEIGHTEDMA(close, overTimeBarN , weightOption,  true )
 plot(overTime2MA , "overTime2MA"   , overTime1MA > overTime2MA ? color.new(color.green, 50) :color.new(color.red, 50) , style = plot.style_stepline , display = display.none)
 plot(overTime1MA , "overTime1MA"   , overTime1MA > overTime2MA ? color.new(color.green, 50) :color.new(color.red, 50) , style = plot.style_stepline , display = display.none)
 
@@ -601,6 +433,10 @@ varip float maxCoinDropDown     = 0
 varip float maxFundDropDown     = 0
 varip bool  touchMaxLossLimit   = false
 varip bool  touchMaxGainLimit   = false
+
+float basicLowToBuy   =  BasicLowToBuy  > 0 ? BasicLowToBuy  : roundLow
+float basicHghToBuy   =  BasicHghToBuy  > 0 ? BasicHghToBuy  : roundHgh
+float basicLowToSell  =  BasicLowToSell > 0 ? BasicLowToSell : roundLow
 
 getTradePriceLimits() =>
     float closeToRndHgh         = roundHgh / math.pow((1 + waveUpChg), notBuyCloseToRndHghStep)
@@ -791,9 +627,9 @@ if not barstate.isrealtime or (isFirstRealTick and not passed1stRlTick)
     float thePrice_3 = close
 
     float theBasePrice_0 = baseCoinPrice_open
-    float theBasePrice_1 = baseCoinPrice > baseCoinPrice_open ? baseCoinPrice_low  : baseCoinPrice_high
-    float theBasePrice_2 = baseCoinPrice > baseCoinPrice_open ? baseCoinPrice_high : baseCoinPrice_low
-    float theBasePrice_3 = baseCoinPrice
+    float theBasePrice_1 = baseCoinPrice_close > baseCoinPrice_open ? baseCoinPrice_low  : baseCoinPrice_high
+    float theBasePrice_2 = baseCoinPrice_close > baseCoinPrice_open ? baseCoinPrice_high : baseCoinPrice_low
+    float theBasePrice_3 = baseCoinPrice_close
 
 
     float allPriceLength = 2 * (high-low) - math.abs(close-open)
@@ -887,9 +723,9 @@ if not barstate.isrealtime or (isFirstRealTick and not passed1stRlTick)
             sellLabelColor := sellComment == 'sM' ? color.new(color.green  , 50)    : sellLabelColor
             sellLabelColor := sellComment == 'sC' ? color.new(color.purple , 50)    : sellLabelColor
             string sellLabelText = sellComment + ' - ' + boughtID + ' @ ' + str.tostring(boughtArraySerial+1) + '\n' + 
-                                   WK.Fstring(sellPrice) + ' - ' + WK.Fstring(boughtSize) + '\n' + 
-                                   'thisProfit: ' + WK.Fstring(thisProfit) + '\n' + 
-                                   'gridProfit: ' + WK.Fstring(gridProfit)
+                                   wkFunc.Fstring(sellPrice) + ' - ' + wkFunc.Fstring(boughtSize) + '\n' + 
+                                   'thisProfit: ' + wkFunc.Fstring(thisProfit) + '\n' + 
+                                   'gridProfit: ' + wkFunc.Fstring(gridProfit)
             label.new(bar_index, sellPrice, sellLabelText , xloc.bar_index, yloc.price, sellLabelColor, label.style_arrowdown, sellLabelColor)
 
         [toBuy, buyQty, buyPrice, buyComment] = ToBuy(iPrice, iBasePrice, lstPrice)
@@ -917,7 +753,7 @@ if not barstate.isrealtime or (isFirstRealTick and not passed1stRlTick)
 
             color buyLabelColor = color.new(color.yellow, 50)
             // buyLabelColor  :=  buyComment == 'bL' ? color.new(color.yellow, 50) : buyLabelColor
-            string buyLabelText = buyComment + ' + ' + newBuyID + ' @ ' + str.tostring(gridNum) + "\n" + WK.Fstring(buyPrice) + ' + ' + WK.Fstring(buyQty)
+            string buyLabelText = buyComment + ' + ' + newBuyID + ' @ ' + str.tostring(gridNum) + "\n" + wkFunc.Fstring(buyPrice) + ' + ' + wkFunc.Fstring(buyQty)
             label.new(bar_index, buyPrice, buyLabelText , xloc.bar_index, yloc.price, buyLabelColor, label.style_arrowup, buyLabelColor)
 
         if not alreadyTouchHgh
@@ -929,7 +765,7 @@ if not barstate.isrealtime or (isFirstRealTick and not passed1stRlTick)
 // 另一个分支, 实时bar, 但是不是第一个tick
 if barstate.isrealtime and passed1stRlTick and not isFirstRealTick
     // thePrice := close // 不必重新赋值
-    float theBasePrice = baseCoinPrice
+    float theBasePrice = baseCoinPrice_close
     int theTime = operateTime
 
     touchTargetHgh  :=  false
@@ -990,7 +826,7 @@ if barstate.isrealtime and passed1stRlTick and not isFirstRealTick
         color sellLabelColor =color.new(color.blue, 50)
         sellLabelColor := sellComment == 'sM' ? color.new(color.green , 50): sellLabelColor
         sellLabelColor := sellComment == 'sC' ? color.new(color.red   , 50): sellLabelColor
-        string sellLabelText = sellComment + ' - ' + boughtID + ' @ ' + str.tostring(boughtArraySerial+1) + '\n' + WK.Fstring(sellPrice) + ' - ' + WK.Fstring(boughtSize)
+        string sellLabelText = sellComment + ' - ' + boughtID + ' @ ' + str.tostring(boughtArraySerial+1) + '\n' + wkFunc.Fstring(sellPrice) + ' - ' + wkFunc.Fstring(boughtSize)
         label.new(bar_index, sellPrice, sellLabelText , xloc.bar_index, yloc.price, sellLabelColor, label.style_arrowdown, sellLabelColor)
 
     [toBuy, buyQty, buyPrice, buyComment] = ToBuy(thePrice, theBasePrice, lstPrice)
@@ -1016,7 +852,7 @@ if barstate.isrealtime and passed1stRlTick and not isFirstRealTick
         tradePrice                  :=  buyPrice
         bTimes                      +=  1
         color buyLabelColor =color.new(color.yellow, 50)
-        string buyLabelText = buyComment + ' + ' + newBuyID + ' @ ' + str.tostring(gridNum) + "\n" + WK.Fstring(buyPrice) + ' + ' + WK.Fstring(buyQty)
+        string buyLabelText = buyComment + ' + ' + newBuyID + ' @ ' + str.tostring(gridNum) + "\n" + wkFunc.Fstring(buyPrice) + ' + ' + wkFunc.Fstring(buyQty)
         label.new(bar_index, buyPrice, buyLabelText , xloc.bar_index, yloc.price, buyLabelColor, label.style_arrowup, buyLabelColor)
 
     if not alreadyTouchHgh
@@ -1046,8 +882,8 @@ int touchLowTimes       =  allTouchLowTimes - allTouchLowTimes[overTimeBarN]
 // plot(touchHghTimes, "touchHghTimes")
 // plot(touchLowTimes, "touchLowTimes")
 
-float allFund   =  AllFund(close, baseCoinPrice)
-float allCoin   =  AllCoin(close, baseCoinPrice)
+float allFund   =  AllFund(close, baseCoinPrice_close)
+float allCoin   =  AllCoin(close, baseCoinPrice_close)
 
 float coinPnL = (allCoin-allInCoin) / allInCoin
 float fundPnL = (allFund-allInFund) / allInFund
@@ -1103,7 +939,7 @@ if gridNum > 0 and allCoin > coinProfitLimit * allInCoin and allFund > fundProfi
     closeAllReason      :=  "touchProfitLimit" + '\n' + "coinPnL: " + str.tostring(coinPnL) + '\n' + 'fundPnL: ' + str.tostring(fundPnL)
 if toCloseAll
     color closeAllColor = closeAllReason == "touchProfitLimit" ? color.green : color.red
-    label.new(bar_index, close, closeAllReason + "\n" + WK.Fstring(close) + " - " + WK.Fstring(allPosition) , xloc.bar_index, yloc.price, closeAllColor, label.style_xcross, closeAllColor)
+    label.new(bar_index, close, closeAllReason + "\n" + wkFunc.Fstring(close) + " - " + wkFunc.Fstring(allPosition) , xloc.bar_index, yloc.price, closeAllColor, label.style_xcross, closeAllColor)
     netProfit                   +=  allPosition * (close - avgEntryPrice)
     netProfit                   -=  allPosition * close * tradeFeeRate
     allPosition                 :=  0
@@ -1134,7 +970,7 @@ plot(fundPnL_max            , "fundPnL_max"         , fundPnL_max > 0   ? color.
 plot(fundDropDownFromHgh    , "fundDropDownFromHgh" , touchMaxLossLimit ? color.red   : color.yellow , precision = 4 , style = plot.style_stepline , display = display.none)
 plot(maxFundDropDown        , "maxFundDropDown"     , touchMaxLossLimit ? color.red   : color.yellow , precision = 4 , style = plot.style_stepline , display = display.none)
 
-float buyhold_coinPnL = (buyholdEquity / baseCoinPrice - allInCoin) / allInCoin
+float buyhold_coinPnL = (buyholdEquity / baseCoinPrice_close - allInCoin) / allInCoin
 plot(buyhold_coinPnL, "buyhold_coinPnL", buyhold_coinPnL > 0 ? color.green : color.red , precision = 4 , style = plot.style_stepline , display = display.none)
 
 float buyhold_fundPnL = (buyholdEquity - allInFund) / allInFund
@@ -1185,9 +1021,9 @@ varip float record_price        =  close
 varip float record_roundHigh    =  roundHgh
 varip float record_roundLow     =  roundLow
 varip float record_fundingRate  =  fundingRate
-float barChgA   = ta.ema(math.abs((close  -  close[1]) /  close[1]), overTimeBarN)
-float barChgB   = ta.ema(math.abs((baseCoinPrice - baseCoinPrice[1]) / baseCoinPrice[1]), overTimeBarN)
-float barChgFR  = ta.ema(math.abs((fundingRate   -   fundingRate[1]) /   fundingRate[1]), overTimeBarN)
+float barChgA   = wkFunc.WKEMA(math.abs((close  -  close[1]) /  close[1]), overTimeBarN)
+float barChgB   = wkFunc.WKEMA(math.abs((baseCoinPrice_close - baseCoinPrice_close[1]) / baseCoinPrice_close[1]), overTimeBarN)
+float barChgFR  = wkFunc.WKEMA(math.abs((fundingRate   -   fundingRate[1]) /   fundingRate[1]), overTimeBarN)
 float alertChgA   = math.min(barChgA  , maxAlertPercent) // 最大价格变动0.1%发出警报
 float alertChgFR  = math.min(barChgFR , 0.1  ) // 最大价格变动0.1%发出警报
 
@@ -1213,62 +1049,88 @@ if canAlert
         thisAlertMessage    +=  "-> " + "↓ new roundLow price record:" + HuanHang 
         record_roundLow     :=  roundLow
 
+varip string basicSettingsJson = ""
+if barstate.isfirst
+    basicSettingsJson  := AddJsonNewLine("TradingSymbol"              ,   syminfo.tickerid                , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("barTimeframe"               ,   timeframe.multiplier            , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("StrategyOption"             ,   StrategyOption                  , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("BuyLongShort"               ,   BuyLongShort                    , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("useOverOCAsLongShort0"      ,   useOverOCAsLongShort0           , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("useOverTime12AsLongShort0"  ,   useOverTime12AsLongShort0       , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("useWaveUpDnAsLongShort0"    ,   useWaveUpDnAsLongShort0         , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("useVolumeAsLongShort1"      ,   useVolumeAsLongShort1           , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("overTimeBarN"               ,   overTimeBarN                    , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("OverTime2Times"             ,   OverTime2Times                  , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("weightOption"               ,   str.tostring(weightOption)      , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("MinWavePercent"             ,   MinWavePercent                  , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("leverage"                   ,   leverage                        , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("MaxGrid"                    ,   MaxGrid                         , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("difficultyCoefficient"      ,   difficultyCoefficient           , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("notBuyCloseToRndHghStep"    ,   notBuyCloseToRndHghStep         , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("notBuyCloseToRndLowStep"    ,   notBuyCloseToRndLowStep         , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("mustSellProfitStep"         ,   mustSellProfitStep              , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("cutTooHghPower"             ,   cutTooHghPower                  , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("closeToLiquid"              ,   closeToLiquid                   , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("stopRate4F"                 ,   stopRate4F                      , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("stopRate4C"                 ,   stopRate4C                      , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("notStop4F"                  ,   notStop4F                       , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("notStop4C"                  ,   notStop4C                       , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("coinProfitLimit"            ,   coinProfitLimit                 , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("fundProfitLimit"            ,   fundProfitLimit                 , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("BaseCoin"                   ,   BaseCoin                        , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("fromTVcheck"                ,   fromTVcheck                     , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("botGate"                    ,   str.tostring(botGate)           , basicSettingsJson) + ','   +  '\n'
+    basicSettingsJson  := AddJsonNewLine("botNumber"                  ,   str.tostring(botNumber)         , basicSettingsJson) + ','   +  '\n'
 
 if barstate.isrealtime and (thereAlert or mustAlert)
     thisAlertMessage    +=  not thereAlert and mustAlert  ?  "-> " + "mustAlert" + HuanHang   :   ""
 
     string jsonMessageLines = basicSettingsJson
 
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("timestamp"               ,   operateTime                , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("TradingSymbolPrice"      ,   close                      , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("roundHgh"                ,   roundHgh                   , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("roundLow"                ,   roundLow                   , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("HghLow"                  ,   HghLow                     , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("smaHghLow"               ,   smaHghLow                  , jsonMessageLines) + ','   +  '\n'
-
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("fundingRate"             ,   fundingRate                , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("BaseCoinPrice"           ,   baseCoinPrice              , jsonMessageLines) + ','   +  '\n'
-
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("A2B"                     ,   A2B                        , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("Aup2B"                   ,   Aup2B                      , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("Adn2B"                   ,   Adn2B                      , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("B2A"                     ,   B2A                        , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("Bup2A"                   ,   Bup2A                      , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("Bdn2A"                   ,   Bdn2A                      , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("avgA2B"                  ,   avgA2B                     , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("avgAup2B"                ,   avgAup2B                   , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("avgAdn2B"                ,   avgAdn2B                   , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("avgB2A"                  ,   avgB2A                     , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("avgBup2A"                ,   avgBup2A                   , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("avgBdn2A"                ,   avgBdn2A                   , jsonMessageLines) + ','   +  '\n'
-
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("isDiffRatio"             ,   isDiffRatio                , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("waveUpChg"               ,   waveUpChg                  , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("waveDnChg"               ,   waveDnChg                  , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("targetHgh"               ,   targetHgh                  , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("targetLow"               ,   targetLow                  , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("lastOpenLow4TargetHgh"   ,   lastOpenLow4TargetHgh      , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("lastOpenHgh4TargetLow"   ,   lastOpenHgh4TargetLow      , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("inLong"                  ,   inLong                     , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("inShort"                 ,   inShort                    , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("touchTargetHgh"          ,   touchTargetHgh             , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("touchTargetLow"          ,   touchTargetLow             , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("lstTargetHgh"            ,   lstTargetHgh               , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("lstTouchHghTime"         ,   lstTouchHghTime            , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("lstTargetLow"            ,   lstTargetLow               , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("lstTouchLowTime"         ,   lstTouchLowTime            , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("alreadyTouchHgh"         ,   alreadyTouchHgh            , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("alreadyTouchLow"         ,   alreadyTouchLow            , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("touchHghTimes"           ,   touchHghTimes              , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("touchLowTimes"           ,   touchLowTimes              , jsonMessageLines) + ','   +  '\n'
-
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("barChgFR"                ,   barChgFR                   , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("barChgA"                 ,   barChgA                    , jsonMessageLines) + ','   +  '\n'
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("barChgB"                 ,   barChgB                    , jsonMessageLines) + ','   +  '\n'
-
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("upTime"                  ,   upTime                     , jsonMessageLines) + ','   +  '\n'
-    
-    jsonMessageLines  :=  wkBOT.AddJsonNewLine("thisAlertMessage"        ,   thisAlertMessage           , jsonMessageLines)         +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("timestamp"               ,   operateTime                , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("TradingSymbolPrice"      ,   close                      , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("roundHgh"                ,   roundHgh                   , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("roundLow"                ,   roundLow                   , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("HghLow"                  ,   HghLow                     , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("smaHghLow"               ,   smaHghLow                  , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("fundingRate"             ,   fundingRate                , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("BaseCoinPrice"           ,   baseCoinPrice_close              , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("A2B"                     ,   A2B                        , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("Aup2B"                   ,   Aup2B                      , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("Adn2B"                   ,   Adn2B                      , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("B2A"                     ,   B2A                        , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("Bup2A"                   ,   Bup2A                      , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("Bdn2A"                   ,   Bdn2A                      , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("avgA2B"                  ,   avgA2B                     , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("avgAup2B"                ,   avgAup2B                   , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("avgAdn2B"                ,   avgAdn2B                   , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("avgB2A"                  ,   avgB2A                     , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("avgBup2A"                ,   avgBup2A                   , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("avgBdn2A"                ,   avgBdn2A                   , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("isDiffRatio"             ,   isDiffRatio                , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("waveUpChg"               ,   waveUpChg                  , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("waveDnChg"               ,   waveDnChg                  , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("targetHgh"               ,   targetHgh                  , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("targetLow"               ,   targetLow                  , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("lastOpenLow4TargetHgh"   ,   lastOpenLow4TargetHgh      , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("lastOpenHgh4TargetLow"   ,   lastOpenHgh4TargetLow      , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("inLong"                  ,   inLong                     , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("inShort"                 ,   inShort                    , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("touchTargetHgh"          ,   touchTargetHgh             , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("touchTargetLow"          ,   touchTargetLow             , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("lstTargetHgh"            ,   lstTargetHgh               , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("lstTouchHghTime"         ,   lstTouchHghTime            , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("lstTargetLow"            ,   lstTargetLow               , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("lstTouchLowTime"         ,   lstTouchLowTime            , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("alreadyTouchHgh"         ,   alreadyTouchHgh            , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("alreadyTouchLow"         ,   alreadyTouchLow            , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("touchHghTimes"           ,   touchHghTimes              , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("touchLowTimes"           ,   touchLowTimes              , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("barChgFR"                ,   barChgFR                   , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("barChgA"                 ,   barChgA                    , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("barChgB"                 ,   barChgB                    , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("upTime"                  ,   upTime                     , jsonMessageLines) + ','   +  '\n'
+    jsonMessageLines  :=  AddJsonNewLine("thisAlertMessage"        ,   thisAlertMessage           , jsonMessageLines)         +  '\n'
 
 
     string jsonMessage =  '{' + '\n' + jsonMessageLines + '}'

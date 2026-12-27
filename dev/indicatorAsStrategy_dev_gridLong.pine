@@ -1,7 +1,7 @@
 //@version=6
 indicator("dev_gridLong")
 
-import Victortian1987/wkFunctions/44 as wkFunc
+import Victortian1987/wkFunctions/46 as wkFunc
 
 const color color_green   = color.green
 const color color_reddd   = color.red
@@ -87,67 +87,21 @@ plot(targetUpPrice, 'targetUpPrice', color_targetUpPrice, display = display.none
 plot(targetDnPrice, 'targetDnPrice', color_targetDnPrice, display = display.none)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 BaseCoinSymbol   = input.symbol("CRYPTO:BTCUSD", group = "BaseCoin" , display = display.none)
 BaseCoinHaircut  = input.float(0.95            , group = "BaseCoin" , display = display.none)
-baseCoinPrice = request.security(BaseCoinSymbol, timeframe.main_period, close)
+baseCoinPrice_close    = request.security(BaseCoinSymbol, timeframe.main_period, close)
 
-higherBarN      = input.int(200, 'higherBarN' , group = 'BaseCoin', display = display.none)
-HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'],  group = 'BaseCoin' , display = display.none)
-HigherTimeframeValid(simple int higherBarN, simple string HigherTimeframe) =>
-    simple string higherTimeframe = switch HigherTimeframe
-        '30M'        => '30'
-        '1H'         => '60'
-        '2H'         => '120'
-        '3H'         => '180'
-        '4H'         => '240'
-        '5H'         => '300'
-        '8H'         => '480'
-        '12H'        => '720'
-        '1D'         => '1D'
-        '2D'         => '2D'
-        '1W'         => '1W'
-        'asChart'    => timeframe.main_period
-    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
-    simple int chartTimeFrameSeconds  = timeframe.in_seconds()
-    simple bool higherTimeframeValid  = switch
-        higherTimeframeSeconds < chartTimeFrameSeconds          =>  false
-        higherTimeframeSeconds % chartTimeFrameSeconds != 0     =>  false
-        =>                                                          true
-    if not higherTimeframeValid
-        runtime.error('HigherTimeframe not valid')
-    simple int higherTimeframeMulti = math.round(higherTimeframeSeconds / chartTimeFrameSeconds)
-    simple int higherOverBarN       = higherTimeframeMulti * higherBarN
-    [higherTimeframe, higherOverBarN]
-[higherTimeframe, higherOverBarN] = HigherTimeframeValid(higherBarN, HigherTimeframe)
-CurrentOnHigherTimeframeClose(higherTimeframe) =>
-    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
-    time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
-
-
-[rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] = wkFunc.RHOAB(close, baseCoinPrice, higherBarN)
-
-if higherTimeframe != timeframe.main_period
-    [_rhoA2B, _rhoAup2B, _rhoAdn2B, _rhoB2A, _rhoBup2A, _rhoBdn2A, _A2B, _Aup2B, _Adn2B, _B2A, _Bup2A, _Bdn2A] = 
-     request.security(syminfo.tickerid, higherTimeframe, [rhoA2B[1], rhoAup2B[1], rhoAdn2B[1], rhoB2A[1], rhoBup2A[1], rhoBdn2A[1], A2B[1], Aup2B[1], Adn2B[1], B2A[1], Bup2A[1], Bdn2A[1]], lookahead = barmerge.lookahead_on)
+higherBarN_RHOAB      = input.int(14, 'higherBarN', group = 'RHOAB', display = display.none)
+HigherTimeframe_RHOAB = input.string('1D', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D'], group = 'RHOAB', display = display.none)
+[higherTimeframe_RHOAB, higherOverBarN_RHOAB, higherTimeframeMulti_RHOAB] = wkFunc.HigherTimeframeValid(higherBarN_RHOAB, HigherTimeframe_RHOAB)
+[rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] =
+     wkFunc.RHOAB(close, baseCoinPrice_close, higherBarN_RHOAB)
+if higherTimeframe_RHOAB != timeframe.main_period
+    [_rhoA2B, _rhoAup2B, _rhoAdn2B, _rhoB2A, _rhoBup2A, _rhoBdn2A, _A2B, _Aup2B, _Adn2B, _B2A, _Bup2A, _Bdn2A] = request.security (
+         syminfo.tickerid                                                                                                                       ,
+         higherTimeframe_RHOAB                                                                                                                  ,
+         [rhoA2B[1], rhoAup2B[1], rhoAdn2B[1], rhoB2A[1], rhoBup2A[1], rhoBdn2A[1], A2B[1], Aup2B[1], Adn2B[1], B2A[1], Bup2A[1], Bdn2A[1]]     ,
+         lookahead = barmerge.lookahead_on                                                                                                      )
     rhoA2B      := _rhoA2B
     rhoAup2B    := _rhoAup2B
     rhoAdn2B    := _rhoAdn2B
@@ -160,37 +114,115 @@ if higherTimeframe != timeframe.main_period
     B2A         := _B2A
     Bup2A       := _Bup2A
     Bdn2A       := _Bdn2A
+else
+    rhoA2B      := rhoA2B[1]
+    rhoAup2B    := rhoAup2B[1]
+    rhoAdn2B    := rhoAdn2B[1]
+    rhoB2A      := rhoB2A[1]
+    rhoBup2A    := rhoBup2A[1]
+    rhoBdn2A    := rhoBdn2A[1]
+    A2B         := A2B[1]
+    Aup2B       := Aup2B[1]
+    Adn2B       := Adn2B[1]
+    B2A         := B2A[1]
+    Bup2A       := Bup2A[1]
+    Bdn2A       := Bdn2A[1]
+simple int barN_RHOAB = math.min(higherBarN_RHOAB * higherTimeframeMulti_RHOAB, 672) // 最多取642K线平均, 30分钟线时正好14天
+float avgA2B      = wkFunc.WKSMA(A2B    , barN_RHOAB)
+float avgAup2B    = wkFunc.WKSMA(Aup2B  , barN_RHOAB)
+float avgAdn2B    = wkFunc.WKSMA(Adn2B  , barN_RHOAB)
+float avgB2A      = wkFunc.WKSMA(B2A    , barN_RHOAB)
+float avgBup2A    = wkFunc.WKSMA(Bup2A  , barN_RHOAB)
+float avgBdn2A    = wkFunc.WKSMA(Bdn2A  , barN_RHOAB)
 
-// color color_rhoA2B      =  rhoA2B   > 0 ? color_green : color_reddd
-// color color_rhoAup2B    =  rhoAup2B > 0 ? color_green : color_reddd
-// color color_rhoAdn2B    =  rhoAdn2B > 0 ? color_green : color_reddd
-// color color_rhoB2A      =  rhoB2A   > 0 ? color_green : color_reddd
-// color color_rhoBup2A    =  rhoBup2A > 0 ? color_green : color_reddd
-// color color_rhoBdn2A    =  rhoBdn2A > 0 ? color_green : color_reddd
-// color color_A2B         =  A2B      > 0 ? color_green : color_reddd
-// color color_Aup2B       =  Aup2B    > 0 ? color_green : color_reddd
-// color color_Adn2B       =  Adn2B    > 0 ? color_green : color_reddd
-// color color_B2A         =  B2A      > 0 ? color_green : color_reddd
-// color color_Bup2A       =  Bup2A    > 0 ? color_green : color_reddd
-// color color_Bdn2A       =  Bdn2A    > 0 ? color_green : color_reddd
-
-// plot(rhoA2B      , 'rhoA2B'     , color_rhoA2B   , display = display.none)
-// plot(rhoAup2B    , 'rhoAup2B'   , color_rhoAup2B , display = display.none)
-// plot(rhoAdn2B    , 'rhoAdn2B'   , color_rhoAdn2B , display = display.none)  
-// plot(rhoB2A      , 'rhoB2A'     , color_rhoB2A   , display = display.none)
-// plot(rhoBup2A    , 'rhoBup2A'   , color_rhoBup2A , display = display.none)
-// plot(rhoBdn2A    , 'rhoBdn2A'   , color_rhoBdn2A , display = display.none)
-// plot(A2B         , 'A2B'        , color_A2B      , display = display.none)
-// plot(Aup2B       , 'Aup2B'      , color_Aup2B    , display = display.none)
-// plot(Adn2B       , 'Adn2B'      , color_Adn2B    , display = display.none)
-// plot(B2A         , 'B2A'        , color_B2A      , display = display.none)
-// plot(Bup2A       , 'Bup2A'      , color_Bup2A    , display = display.none)
-// plot(Bdn2A       , 'Bdn2A'      , color_Bdn2A    , display = display.none)
+// plot(A2B        , "A2B"     , precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(Aup2B      , "Aup2B"   , precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(Adn2B      , "Adn2B"   , precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(B2A        , "B2A"     , precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(Bup2A      , "Bup2A"   , precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(Bdn2A      , "Bdn2A"   , precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(avgA2B     , "avgA2B"  , precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(avgAup2B   , "avgAup2B", precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(avgAdn2B   , "avgAdn2B", precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(avgB2A     , "avgB2A"  , precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(avgBup2A   , "avgBup2A", precision = 1 , style = plot.style_stepline , display = display.none)
+// plot(avgBdn2A   , "avgBdn2A", precision = 1 , style = plot.style_stepline , display = display.none)
 
 
+// 计算 inLong, inShort
+
+UseOverOCAsLongShort0   = input.string("YES" , options = ["YES", "NO"], group = "inLongShort", display = display.none )
+simple bool useOverOCAsLongShort0 = UseOverOCAsLongShort0 == "YES"
+UseOverTime12AsLongShort0   = input.string("YES" , options = ["YES", "NO"], group = "inLongShort", display = display.none )
+simple bool useOverTime12AsLongShort0 = UseOverTime12AsLongShort0 == "YES"
+UseWaveUpDnAsLongShort0 = input.string("YES" , options = ["YES", "NO"], group = "inLongShort", display = display.none )
+simple bool useWaveUpDnAsLongShort0 = UseWaveUpDnAsLongShort0 == "YES"
+UseVolumeAsLongShort1   = input.string("YES" , options = ["YES", "NO"], group = "inLongShort", display = display.none )
+simple bool useVolumeAsLongShort1 = UseVolumeAsLongShort1 == "YES"
+
+overTimeBarN    = input.int (50  , minval = 10  , group = "inLongShort" , display = display.none)
+overTime2BarN   = input.int (75  , minval = 20  , group = "inLongShort" , display = display.none, active = UseOverTime12AsLongShort0 == 'YES')
+weightOption    = input.enum(wkFunc.AvgWeightOptionEnum.NORMAL, group = "inLongShort" , display = display.none)
+
+higherBarN_longshort     = input.int(14, 'higherBarN', group = 'inLongShort', display = display.none)
+HigherTimeframe_longshort = input.string('1D', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D'], group = 'inLongShort', display = display.none)
+[higherTimeframe_longshort, higherOverBarN_longshort, higherTimeframeMulti_longshort] = wkFunc.HigherTimeframeValid(higherBarN_longshort, HigherTimeframe_longshort)
+
+if barstate.isfirst and not useOverOCAsLongShort0 and not useOverTime12AsLongShort0 and not useWaveUpDnAsLongShort0
+    runtime.error("UseOverOCAsLongShort0 and UseWaveUpDnAsLongShort0 can't be both NO")
+if barstate.isfirst and useOverTime12AsLongShort0 and overTimeBarN >= overTime2BarN
+    runtime.error("overTimeBarN must be greater than overTime2BarN")
+
+float oMA     =  wkFunc.WKWEIGHTEDMA(close, overTimeBarN, weightOption, false)
+float cMA     =  wkFunc.WKWEIGHTEDMA(close, overTimeBarN, weightOption, true )
+oMA := wkFunc.LatestValidValueIfNaThenDefault(oMA, close)
+cMA := wkFunc.LatestValidValueIfNaThenDefault(cMA, close)
+plot(oMA , "oMA"   , cMA > oMA ? color.new(color.green, 50) :color.new(color.red, 50) , style = plot.style_stepline , display = display.none)
+plot(cMA , "cMA"   , cMA > oMA ? color.new(color.green, 50) :color.new(color.red, 50) , style = plot.style_stepline , display = display.none)
+
+float v_oMA   =  wkFunc.WKWEIGHTEDMA(volume, overTimeBarN, weightOption, false )
+float v_cMA   =  wkFunc.WKWEIGHTEDMA(volume, overTimeBarN, weightOption, true  )
+v_oMA := wkFunc.LatestValidValueIfNaThenDefault(v_oMA, volume)
+v_cMA := wkFunc.LatestValidValueIfNaThenDefault(v_cMA, volume)
+// plot(v_oMA, 'v_oMA', v_cMA > v_oMA ? color.green : color.red , display = display.none)
+// plot(v_cMA, 'v_cMA', v_cMA > v_oMA ? color.green : color.red , display = display.none)
+float overTime2MA   =  wkFunc.WKWEIGHTEDMA(close, overTime2BarN, weightOption,  true )
+float overTime1MA   =  wkFunc.WKWEIGHTEDMA(close, overTimeBarN , weightOption,  true )
+plot(overTime2MA , "overTime2MA"   , overTime1MA > overTime2MA ? color.new(color.green, 50) :color.new(color.red, 50) , style = plot.style_stepline , display = display.none)
+plot(overTime1MA , "overTime1MA"   , overTime1MA > overTime2MA ? color.new(color.green, 50) :color.new(color.red, 50) , style = plot.style_stepline , display = display.none)
+
+bool inLong     =  true
+bool inShort    =  true
+if useOverOCAsLongShort0
+    inLong  :=  inLong  and cMA > oMA
+    inShort :=  inShort and oMA > cMA
+if useOverTime12AsLongShort0
+    inLong  :=  inLong  and overTime1MA > overTime2MA
+    inShort :=  inShort and overTime2MA > overTime1MA
+if useWaveUpDnAsLongShort0
+    inLong  := inLong  and math.abs(waveUpChg) > math.abs(waveDnChg)
+    inShort := inShort and math.abs(waveDnChg) > math.abs(waveUpChg)
+if useVolumeAsLongShort1 
+    inLong  := inLong  and v_cMA > v_oMA
+    inShort := inShort and v_cMA > v_oMA
+
+bool trend2long  = false
+bool trend2short = false
+if not inLong[1]  and inLong
+    trend2long := true
+if not inShort[1] and inShort
+    trend2short := true
+float longshortPrice = na
+if trend2long or trend2short
+    longshortPrice := close
 
 
-
-
+// bool canBuyLongShort = false
+// if buyLongShort_AllTime
+//     canBuyLongShort :=  true
+// if buyLongShort_InLong and inLong
+//     canBuyLongShort :=  true
+// if buyLongShort_InShort and inShort
+//     canBuyLongShort :=  true
 
 
