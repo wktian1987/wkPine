@@ -8,13 +8,13 @@ import Victortian1987/wkFunctions/52 as wkFunc
 TraceUpDn = input.string('traceUp', options = ['traceUp', 'traceDn'])
 simple bool traceUp = TraceUpDn == 'traceUp'
 simple bool traceDn = TraceUpDn == 'traceDn'
-traceChg = 0.01 * input.float(1.0, 'traceChg(%)')
+traceChg = 0.01 * input.float(1.5, 'traceChg(%)')
 
 FromYear  = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "From"    , group = "From" , display = display.none )
 FromMonth = input.int   (12   , "M" , minval = 1    , maxval = 12   , inline = "From"    , group = "From" , display = display.none )
-FromDay   = input.int   (28    , "D" , minval = 1    , maxval = 31   , inline = "From"    , group = "From" , display = display.none )
-FromH     = input.int   (9    , "H" , minval = 0    , maxval = 23   , inline = "FromT"   , group = "From" , display = display.none )
-FromM     = input.int   (28    , "M" , minval = 0    , maxval = 59   , inline = "FromT"   , group = "From" , display = display.none )
+FromDay   = input.int   (28   , "D" , minval = 1    , maxval = 31   , inline = "From"    , group = "From" , display = display.none )
+FromH     = input.int   (15   , "H" , minval = 0    , maxval = 23   , inline = "FromT"   , group = "From" , display = display.none )
+FromM     = input.int   (28   , "M" , minval = 0    , maxval = 59   , inline = "FromT"   , group = "From" , display = display.none )
 FromUTC   = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "FromT"   , group = "From" , display = display.none )
 simple int fromTime  = timestamp("UTC+" + str.tostring(FromUTC), FromYear, FromMonth, FromDay, FromH, FromM, 0)
 
@@ -68,28 +68,44 @@ float showPrice = switch
     =>                                                     close
 
 plot(traceTargetPrice   , 'traceTarget', DoneTrace ? color.red    :#d4abab)
-plot(traceFromPrice     , 'traceFrom'  , DoneTrace ? color.yellow :#e7e7af)
 plot(showPrice          , 'showPrice'  , DoneTrace ? color.rgb(236, 225, 225) : color.rgb(158, 197, 230))
+plot(traceFromPrice     , 'traceFrom'  , DoneTrace ? color.yellow :#e7e7af)
 
+simple float    gapChgToTargetAlertPctInterval  = traceChg / 10
+varip  float    rcdGapChgToTarget               = 0
+float           gapChgToTarget                  = (traceTargetPrice-close)/close
+if barstate.isrealtime and math.abs(gapChgToTarget-rcdGapChgToTarget) > gapChgToTargetAlertPctInterval
+    rcdGapChgToTarget   := gapChgToTarget
+    string alertMessage = '价格大变动: ' + '\n' +
+                          (traceUp ? '尚未触发TraceUp' : '尚未触发TraceDn')     + '\n'  +
+                          '触发价格: ' + wkFunc.Fstring(traceTargetPrice) + ' ; ' + wkFunc.Fstring(100*(traceTargetPrice-close)/close, -1, true) + ' %' + '\n' +
+                          'traceFrom ' + wkFunc.Fstring(traceFromPrice) + ' ' + wkFunc.Fstring(100*(close-traceFromPrice)/traceFromPrice, -1, true) + ' % -> currrentClose ' + wkFunc.Fstring(close) +'\n'
+    alert(alertMessage, alert.freq_all)
 
-const int alertTimeInterval = 60 * 60 * 1000 // 每60分钟报警一次
-varip int lastAlertTime = 0
-if barstate.isrealtime and DoneTrace and (timenow - lastAlertTime > alertTimeInterval)
-    lastAlertTime := timenow
-    string alertMessage = (traceUp ? 'TraceUp已触发' : 'TraceDn已触发')     + '\n'  +
+const int doneAlertTimeInterval = 60 * 60 * 1000 // 每60分钟报警一次
+varip int lastDoneAlertTime = 0
+if barstate.isrealtime and DoneTrace and (timenow - lastDoneAlertTime > doneAlertTimeInterval)
+    lastDoneAlertTime := timenow
+    string alertMessage = (traceUp ? '已触发TraceUp: ' : '已触发TraceDn: ')     + '\n'  +
                           '触发价格: ' + wkFunc.Fstring(traceFinalPrice)        + '\n' +
                           '触发时间: ' + wkFunc.MakeShortTimeString(doneTraceTime)
     alert(alertMessage, alert.freq_all)
+
 const int notDoneAlertInterval = 60 * 1000
 varip int lastNotDoneAlert     = 0
 if barstate.isrealtime and thereNewTarget and (timenow - lastNotDoneAlert > notDoneAlertInterval)
     thereNewTarget      := false
     lastNotDoneAlert    := timenow
-    string alertMessage = (traceUp ? '尚未触发TraceUp' : '尚未触发TraceDn')     + '\n'  +
+    string alertMessage = '最新触发价格: ' + '\n' +
+                          (traceUp ? '尚未触发TraceUp' : '尚未触发TraceDn')     + '\n'  +
                           '最新触发价格: ' + wkFunc.Fstring(traceTargetPrice) + ' ; ' + wkFunc.Fstring(100*(traceTargetPrice-close)/close, -1, true) + ' %' + '\n' +
                           'traceFrom ' + wkFunc.Fstring(traceFromPrice) + ' ' + wkFunc.Fstring(100*(close-traceFromPrice)/traceFromPrice, -1, true) + ' % -> currrentClose ' + wkFunc.Fstring(close) +'\n'
 
     alert(alertMessage, alert.freq_all)
+
+
+
+
 
 
 

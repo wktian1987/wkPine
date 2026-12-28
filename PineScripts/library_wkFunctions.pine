@@ -61,9 +61,10 @@ export runningWell() => runningWell
 export onBarSequence() => onBarSequence
 export runningTimePeriod() => runningTimePeriod
 
-// 模拟历史bar的价格时间数组
-// 最好只在 not barstate.isrealtime 时使用
-// 实时bar不必模拟
+// @function 
+// 模拟历史bar的价格时间数组; 
+// 最好只在 not barstate.isrealtime 时使用; 
+// 实时bar不必模拟; 
 export MakeThisBarPriceArray(float MinChgPct = 0.001) =>
     array<float> thisBarPriceArray  =  array.new<float>()
     float priceTraceLength = 2 * (high-low) - math.abs(close-open)
@@ -97,9 +98,10 @@ export MakeThisBarPriceArray(float MinChgPct = 0.001) =>
     thisBarPriceArray
 // array<float> thisBarPriceArray = wkFunc.MakeThisBarPriceArray(0.001)
 
-// 模拟历史bar的价格时间数组
-// 最好只在 not barstate.isrealtime 时使用
-// 实时bar不必模拟
+// @function
+// 模拟历史bar的价格时间数组; 
+// 最好只在 not barstate.isrealtime 时使用; 
+// 实时bar不必模拟; 
 export MakeThisBarOLHCArray() =>
     array<float> thisBarOLHCArray  =  array.new<float>()
     array.push(thisBarOLHCArray    , open                      )
@@ -109,7 +111,8 @@ export MakeThisBarOLHCArray() =>
     thisBarOLHCArray
 // array<float> thisBarOLHCArray = wkFunc.MakeThisBarOLHCArray()
 
-// @function 计算当前bar的成交量, 按货币计
+// @function 
+// 计算当前bar的成交量, 按货币计; 
 export quoteVolume()=> switch syminfo.volumetype
     'base'      =>  ohlc4 * volume // 按当前bar均价计算货币交易量
     // 'quote'     =>  volume // 既然默认是volume 这里的判断无意义
@@ -117,6 +120,10 @@ export quoteVolume()=> switch syminfo.volumetype
     // 'n/a'       =>  volume // 既然默认是volume 这里的判断无意义
     =>              volume
 
+// @function
+// 返回最近一个有效的传入值: 当 val 非na, 且满足可选的下限/上限约束时, 记录并返回该值;
+// 否则沿用上一次记录的有效值, 若从未有效过则返回 na.
+// 注意: 内部使用 varip, 值只在实时bar更新时持续保留, 不会在历史bar之间传递.
 export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     varip float latestValidVal = na
     bool pass_minVal = na(minVal) ? true : val > minVal
@@ -126,11 +133,20 @@ export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     latestValidVal
 // float latestValidVal = wkFunc.LatestValidValue(val, minVal, maxVal)
 
+// @function
+// 先取最近一个有效值(调用 LatestValidValue, 内部含minVal/maxVal区间校验),
+// 若该有效值仍为 na (即历史上从未收到过合格值) 则返回 defaultValue, 否则返回该有效值.
+// 常用于需避免 na 参与运算、或为指标参数提供回退值的场景.
 export LatestValidValueIfNaThenDefault(float val, float defaultValue = na, float minVal = na, float maxVal = na) =>
     float latestValidVal = LatestValidValue(val, minVal, maxVal)
     na(latestValidVal) ? defaultValue : latestValidVal
 // float latestValidValueIfNaThenDefault = wkFunc.LatestValidValueIfNaThenDefault(val, defaultValue, minVal, maxVal)
 
+// @function
+// 将天数换算为当前时间周期下对应的 bar 数量(向上取整), 常用于按天回溯的最小 bar 数; 
+// 例: 1 天在 1 分钟图约等 1440 bars; 
+// 若天数小于当前周期(dayNtoSeconds < thisTimeFrameSeconds) 则直接 runtime.error 终止; 
+// 参数 dayN 可为小数(如 0.5 天); 
 export BarNbyDays(simple float dayN) =>
     simple int dayNtoSeconds        = math.ceil(dayN * 24 * 60 * 60)
     simple int thisTimeFrameSeconds = timeframe.in_seconds() 
@@ -138,12 +154,15 @@ export BarNbyDays(simple float dayN) =>
         runtime.error('BarNbyDays(): dayNtoSeconds < thisTimeFrameSeconds')
     simple int barNbyDays = math.ceil(dayNtoSeconds/thisTimeFrameSeconds)
     barNbyDays
-
 // simple int mainPeriodTimelong = 1000 * timeframe.in_seconds()
 
+// @function
+// 返回当前bar已走过的时间占整个bar周期的比例(0~1), 即以bar开始时为0、结束时为1的进度; 
+// 历史bar与已收盘bar直接返回1; 仅实时bar用 (timenow - time) 计算实时进度; 
+// 可用作时间衰减、午内平滑/插值等需要知道“这根bar走完多少”的场景; 
 export PassedProportionOfTimeframe() =>
-    simple int  mainPeriodTimelong   =  1000 * timeframe.in_seconds()
-    int         passedTimelong       =  barstate.isrealtime ? timenow - time : mainPeriodTimelong
+    int mainPeriodTimelong   =  time_close - time
+    int passedTimelong       =  barstate.isrealtime ? timenow - time : mainPeriodTimelong
     passedTimelong / mainPeriodTimelong
 
 
