@@ -3,8 +3,7 @@
 // @description - wkFunc
 
 library("wkFunctions")
-
-// import Victortian1987/wkFunctions/47
+// import Victortian1987/wkFunctions/52 as wkFunc
 
 // syminfo: 
 // tickerid: BINANCE:BTCUSDT.P
@@ -110,6 +109,14 @@ export MakeThisBarOLHCArray() =>
     thisBarOLHCArray
 // array<float> thisBarOLHCArray = wkFunc.MakeThisBarOLHCArray()
 
+// @function 计算当前bar的成交量, 按货币计
+export quoteVolume()=> switch syminfo.volumetype
+    'base'      =>  ohlc4 * volume // 按当前bar均价计算货币交易量
+    // 'quote'     =>  volume // 既然默认是volume 这里的判断无意义
+    // 'tick'      =>  volume // 既然默认是volume 这里的判断无意义
+    // 'n/a'       =>  volume // 既然默认是volume 这里的判断无意义
+    =>              volume
+
 export LatestValidValue(float val, float minVal = na, float maxVal = na) =>
     varip float latestValidVal = na
     bool pass_minVal = na(minVal) ? true : val > minVal
@@ -192,6 +199,17 @@ export Fstring(float val, simple int decimalPlaces = -1, simple bool addPlus = f
         result := sign + str.format(pattern, absVal)
     result
 
+// @function 获取 261228:124015 这样的格式的时间字符串
+// 1577836800000: 2020-01-01 00:00:00 UTC (北京时间 2020-01-01 08:00:00 )
+// 4102415999000: 2099-12-31 23:59:59 UTC (北京时间 2099-12-31 07:59:59, 即 2100 年前最后一秒)
+export MakeShortTimeString(int timestamp13, string UTC="UTC+8") =>
+    string shortTimeString = ""
+    if timestamp13 > 1577836800000 and timestamp13 < 4102415999000
+        shortTimeString := str.format_time(timestamp13, "yyMMdd:HHmmss", UTC)
+    else
+        runtime.error('MakeShortTimeString: 收到的时间戳不合法')
+    shortTimeString 
+
 
 //#region // wkMA
 
@@ -249,7 +267,19 @@ export enum AvgWeightOptionEnum
     NORMAL  = "NORMAL"  // 可倒序
     TSN     = "369"     // 可倒序
 
-getAvgWeight(int val_idx, int allQty, simple AvgWeightOptionEnum weightOption, simple bool ifLately = true) =>
+export enum ReverseAvgWeightOptionEnum
+    LINEAR  = "LINEAR"  // 可倒序
+    FIB     = "FIB"     // 可倒序
+    NORMAL  = "NORMAL"  // 可倒序
+    TSN     = "369"     // 可倒序
+export ReverseWeightOptionToSTD(simple ReverseAvgWeightOptionEnum ReverseWeightOption) =>
+    switch ReverseWeightOption
+        ReverseAvgWeightOptionEnum.LINEAR  => AvgWeightOptionEnum.LINEAR
+        ReverseAvgWeightOptionEnum.FIB     => AvgWeightOptionEnum.FIB
+        ReverseAvgWeightOptionEnum.NORMAL  => AvgWeightOptionEnum.NORMAL
+        ReverseAvgWeightOptionEnum.TSN     => AvgWeightOptionEnum.TSN
+
+export getAvgWeight(int val_idx, int allQty, simple AvgWeightOptionEnum weightOption, simple bool ifLately = true) =>
     float   just    = ifLately ? 10 * val_idx / allQty : 10 * (allQty - val_idx + 1) / allQty
     // 注意: 这里的序列从1开始
     if val_idx < 1
@@ -309,10 +339,11 @@ export WKWEIGHTEDMA(float val, simple int overBarN, simple AvgWeightOptionEnum w
 //#region // HigherTimeframe
 
 // options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W']
-export HigherTimeframeValid(simple int higherBarN, simple string HigherTimeframe) =>
+export HigherTimeframeValid(simple string HigherTimeframe) =>
     const string higherTimeframeNotValid = 'higherTimeframeNotValid'
     simple string higherTimeframe = switch HigherTimeframe
         'asChart'    => timeframe.main_period
+        '2M'         => '2'
         '30M'        => '30'
         '1H'         => '60'
         '2H'         => '120'
@@ -335,8 +366,7 @@ export HigherTimeframeValid(simple int higherBarN, simple string HigherTimeframe
     if not higherTimeframeValid
         runtime.error('HigherTimeframe not valid')
     simple int higherTimeframeMulti = math.round(higherTimeframeSeconds / chartTimeFrameSeconds)
-    simple int higherOverBarN       = higherTimeframeMulti * higherBarN
-    [higherTimeframe, higherOverBarN, higherTimeframeMulti]
+    [higherTimeframe, higherTimeframeMulti]
 
 export CurrentOnHigherTimeframeClose(simple string higherTimeframe) =>
     simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
@@ -350,7 +380,9 @@ export CurrentOnHigherTimeframeOpen(simple string higherTimeframe) =>
 export HigherTimeframeSMA2(float val, simple int higherBarN, simple string higherTimeframe)=>
     varip array<float> higherTimeframeValArray = array.new<float>()
     float wkSMA = na
-    if barstate.isnew and CurrentOnHigherTimeframeOpen(higherTimeframe)
+    varip int lastAddArrayTime = 0
+    if (time > lastAddArrayTime) and CurrentOnHigherTimeframeOpen(higherTimeframe)
+        lastAddArrayTime := time
         array.push(higherTimeframeValArray, val)
     if array.size(higherTimeframeValArray) > higherBarN
         array.shift(higherTimeframeValArray)
@@ -366,8 +398,7 @@ export HigherTimeframeEMA2(float val, simple int higherBarN, simple string highe
     float alpha = 2.0 / (useHigherBarN + 1)
     varip float lastHigherEMA = val
     float ema = val * alpha + lastHigherEMA * (1-alpha)
-    bool currentOnHigherTimeframeClose = CurrentOnHigherTimeframeClose(higherTimeframe)
-    if barstate.isconfirmed and currentOnHigherTimeframeClose
+    if barstate.isconfirmed and CurrentOnHigherTimeframeClose(higherTimeframe)
         lastHigherEMA   := ema
         onHigherBarN    += 1
     ema
@@ -379,8 +410,7 @@ export HigherTimeframeRMA2(float val, simple int higherBarN, simple string highe
     float alpha = 1.0 / useHigherBarN
     varip float lastHigherRMA = val
     float rma = val * alpha + lastHigherRMA * (1-alpha)
-    bool currentOnHigherTimeframeClose = CurrentOnHigherTimeframeClose(higherTimeframe)
-    if barstate.isconfirmed and currentOnHigherTimeframeClose
+    if barstate.isconfirmed and CurrentOnHigherTimeframeClose(higherTimeframe)
         lastHigherRMA   := rma
         onHigherBarN    += 1
     rma
@@ -391,7 +421,9 @@ export HigherTimeframeWMA2(float val, simple int higherBarN, simple string highe
     float wSumVal = 0
     float wSum    = 0
     float wkWMA   = na
-    if barstate.isnew and CurrentOnHigherTimeframeOpen(higherTimeframe)
+    varip int lastAddArrayTime = 0
+    if (time > lastAddArrayTime) and CurrentOnHigherTimeframeOpen(higherTimeframe)
+        lastAddArrayTime := time
         array.push(higherTimeframeValArray, val)
     if array.size(higherTimeframeValArray) > higherBarN
         array.shift(higherTimeframeValArray)
@@ -411,7 +443,9 @@ export HigherTimeframeDCA2(float price, simple int higherBarN, simple string hig
     varip array<float> higherTimeframeCoinsArray = array.new<float>()
     float currentBarCoins = eachVirtualDollar / price
     float wkDCA = na
-    if barstate.isnew and CurrentOnHigherTimeframeOpen(higherTimeframe)
+    varip int lastAddArrayTime = 0
+    if (time > lastAddArrayTime) and CurrentOnHigherTimeframeOpen(higherTimeframe)
+        lastAddArrayTime := time
         array.push(higherTimeframeCoinsArray, currentBarCoins)
     if array.size(higherTimeframeCoinsArray) > higherBarN
         array.shift(higherTimeframeCoinsArray)
@@ -426,7 +460,9 @@ higherTimeframeWeightedMA2(float val, simple int higherBarN, simple string highe
     float wSumVal = 0
     float wSum    = 0
     float wkWeightMA = na
-    if barstate.isnew and CurrentOnHigherTimeframeOpen(higherTimeframe)
+    varip int lastAddArrayTime = 0
+    if (time > lastAddArrayTime) and CurrentOnHigherTimeframeOpen(higherTimeframe)
+        lastAddArrayTime := time
         array.push(higherTimeframeValArray, val)
     if array.size(higherTimeframeValArray) > higherBarN
         array.shift(higherTimeframeValArray)
@@ -457,66 +493,167 @@ export HigherTimeframeWeightedMA2(float val, simple int higherBarN, simple strin
         AvgWeightOptionEnum.TSN     => higherTimeframeWeightedMA2(val, higherBarN, higherTimeframe, weightOption, ifLately)
     ma
 
-
+////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////
 
 // 注意: 下面函数只能复制使用
+makeHigherTimeframeBarsValArray(float val, simple int higherBarN, simple string higherTimeframe) =>
+    varip array<float> barsVal1Array_N1 = array.new<float>()
+    if barstate.isnew
+        array.push(barsVal1Array_N1, val[1])
+    if array.size(barsVal1Array_N1) > higherBarN-1
+        array.shift(barsVal1Array_N1)
+    array<float> higherBarsVal1Array_N1 = request.security(syminfo.tickerid, higherTimeframe, barsVal1Array_N1, lookahead = barmerge.lookahead_on)
+    array<float>higherBarsValArray = array.copy(higherBarsVal1Array_N1)
+    array.push(higherBarsValArray, val)
+    higherBarsValArray
+
+// 注意: 下面函数只能复制使用
+// 使用时必须先复制 makeHigherTimeframeBarsValArray()
 HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
-    float higherTimeframe_N1_SMA = WKSMA(val, higherBarN-1)
-    float valN1SUM = (higherBarN-1)*higherTimeframe_N1_SMA
-    float last_N1_valN1SUM = request.security(syminfo.tickerid, higherTimeframe, valN1SUM[1], lookahead = barmerge.lookahead_on)
-    (val + last_N1_valN1SUM)/higherBarN
+    array<float>higherBarsValArray = makeHigherTimeframeBarsValArray(val, higherBarN, higherTimeframe)
+    float higherSMA = na
+    if array.size(higherBarsValArray) > 0
+        higherSMA := array.sum(higherBarsValArray) / array.size(higherBarsValArray)
+    higherSMA
+
+// // 注意: 下面函数只能复制使用
+// HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+//     float higherTimeframe_N1_SMA = WKSMA(val, higherBarN-1)
+//     float valN1SUM = (higherBarN-1)*higherTimeframe_N1_SMA
+//     float last_N1_valN1SUM = request.security(syminfo.tickerid, higherTimeframe, valN1SUM[1], lookahead = barmerge.lookahead_on)
+//     (val + last_N1_valN1SUM)/higherBarN
 
 // 注意: 下面函数只能复制使用
+// 使用时必须先复制 makeHigherTimeframeBarsValArray()
 HigherTimeframeEMA(float val, simple int higherBarN, simple string higherTimeframe)=>
-    simple float alpha = 2.0 / (higherBarN + 1)
-    float higherTimeframeEMA = WKEMA(val, higherBarN)
-    float last_ema = request.security(syminfo.tickerid, higherTimeframe, higherTimeframeEMA[1], lookahead = barmerge.lookahead_on)
+    varip array<float> barsVal1Array_N1 = array.new<float>()
+    if barstate.isnew
+        array.push(barsVal1Array_N1, val[1])
+    if array.size(barsVal1Array_N1) > higherBarN-1
+        array.shift(barsVal1Array_N1)
+    array<float> higherBarsVal1Array_N1 = request.security(syminfo.tickerid, higherTimeframe, barsVal1Array_N1, lookahead = barmerge.lookahead_on)
+    array<float>higherBarsValArray = array.copy(higherBarsVal1Array_N1)
+    array.push(higherBarsValArray, val) //// 新增当前bar的val
+    float alpha = 2.0 / (array.size(higherBarsValArray) + 1)
+    float wkEMA = WKEMA(val, higherBarN)
+    float last_ema = request.security(syminfo.tickerid, higherTimeframe, wkEMA[1], lookahead = barmerge.lookahead_on)
     val * alpha + last_ema * (1-alpha)
 
 // 注意: 下面函数只能复制使用
+// 使用时必须先复制 makeHigherTimeframeBarsValArray()
 HigherTimeframeRMA(float val, simple int higherBarN, simple string higherTimeframe)=>
-    simple float alpha = 1.0 / higherBarN
-    float higherTimeframeRMA = WKRMA(val, higherBarN)
-    float last_rma = request.security(syminfo.tickerid, higherTimeframe, higherTimeframeRMA[1], lookahead = barmerge.lookahead_on)
+    varip array<float> barsVal1Array_N1 = array.new<float>()
+    if barstate.isnew
+        array.push(barsVal1Array_N1, val[1])
+    if array.size(barsVal1Array_N1) > higherBarN-1
+        array.shift(barsVal1Array_N1)
+    array<float> higherBarsVal1Array_N1 = request.security(syminfo.tickerid, higherTimeframe, barsVal1Array_N1, lookahead = barmerge.lookahead_on)
+    array<float>higherBarsValArray = array.copy(higherBarsVal1Array_N1)
+    array.push(higherBarsValArray, val) //// 新增当前bar的val    
+    float alpha = 1.0 / array.size(higherBarsValArray)
+    float wkRMA = WKRMA(val, higherBarN)
+    float last_rma = request.security(syminfo.tickerid, higherTimeframe, wkRMA[1], lookahead = barmerge.lookahead_on)
     val * alpha + last_rma * (1-alpha)
 
 // 注意: 下面函数只能复制使用
+// 使用时必须先复制 makeHigherTimeframeBarsValArray()
 HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimeframe)=>
-    float higherTimeframe_N1_WMA = WKWMA(val, higherBarN-1)
-    float valN1WSUM = 0.5 * higherBarN * (higherBarN-1) * higherTimeframe_N1_WMA
-    float last_N1_valN1WSUM = request.security(syminfo.tickerid, higherTimeframe, valN1WSUM[1], lookahead = barmerge.lookahead_on)
-    (higherBarN * val + last_N1_valN1WSUM) / (0.5 * higherBarN * (higherBarN + 1) )
+    array<float>higherBarsValArray = makeHigherTimeframeBarsValArray(val, higherBarN, higherTimeframe)
+    float higherWMA = na
+    if array.size(higherBarsValArray) > 0
+        float wSum    = 0
+        float wSumVal = 0
+        for i = 0 to array.size(higherBarsValArray)-1
+            float thisWeight = i + 1
+            wSum    += thisWeight
+            wSumVal += thisWeight * array.get(higherBarsValArray, i)
+        higherWMA := wSumVal / wSum
+    higherWMA
+
+// // 注意: 下面函数只能复制使用
+// HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimeframe)=>
+//     float higherTimeframe_N1_WMA = WKWMA(val, higherBarN-1)
+//     float valN1WSUM = 0.5 * higherBarN * (higherBarN-1) * higherTimeframe_N1_WMA
+//     float last_N1_valN1WSUM = request.security(syminfo.tickerid, higherTimeframe, valN1WSUM[1], lookahead = barmerge.lookahead_on)
+//     (higherBarN * val + last_N1_valN1WSUM) / (0.5 * higherBarN * (higherBarN + 1) )
 
 // 注意: 下面函数只能复制使用
+// 使用时必须先复制 makeHigherTimeframeBarsValArray()
 HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimeframe)=>
     simple float eachVirtualDollar = 100000
-    float higherTimeframe_N1_DCA        =  WKDCA(price, higherBarN-1)
-    float last_N1_DCA = request.security(syminfo.tickerid, higherTimeframe, higherTimeframe_N1_DCA[1], lookahead = barmerge.lookahead_on)
-    float higherTimeframe_N1_allFund    =  (higherBarN-1) * eachVirtualDollar
-    float higherTimeframe_N1_allCoins   =  higherTimeframe_N1_allFund / last_N1_DCA
-    float currentBarCoins = eachVirtualDollar / price
-    higherBarN * eachVirtualDollar / (higherTimeframe_N1_allCoins + currentBarCoins)
+    float eachCoins = eachVirtualDollar / price
+    array<float>higherBarsCoinArray = makeHigherTimeframeBarsValArray(eachCoins, higherBarN, higherTimeframe)
+    float higherDCA = na
+    if array.size(higherBarsCoinArray) > 0
+        float SumCoin = 0
+        for i = 0 to array.size(higherBarsCoinArray)-1
+            SumCoin += array.get(higherBarsCoinArray, i)
+        higherDCA := eachVirtualDollar * array.size(higherBarsCoinArray) / SumCoin
+    higherDCA
+
+// // 注意: 下面函数只能复制使用
+// HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimeframe)=>
+//     simple float eachVirtualDollar = 100000
+//     float higherTimeframe_N1_DCA        =  WKDCA(price, higherBarN-1)
+//     float last_N1_DCA = request.security(syminfo.tickerid, higherTimeframe, higherTimeframe_N1_DCA[1], lookahead = barmerge.lookahead_on)
+//     float higherTimeframe_N1_allFund    =  (higherBarN-1) * eachVirtualDollar
+//     float higherTimeframe_N1_allCoins   =  higherTimeframe_N1_allFund / last_N1_DCA
+//     float currentBarCoins = eachVirtualDollar / price
+//     higherBarN * eachVirtualDollar / (higherTimeframe_N1_allCoins + currentBarCoins)
+
+// 注意: 下面函数只能复制使用
+// 使用时必须先复制 makeHigherTimeframeBarsValArray()
+higherTimeframeWeightedMA(float val, simple int higherBarN, simple string higherTimeframe, AvgWeightOptionEnum weightOption, simple bool ifLately = true)=>
+    array<float>higherBarsValArray = makeHigherTimeframeBarsValArray(val, higherBarN, higherTimeframe)
+    float wkWeightMA = na
+    if array.size(higherBarsValArray) > 0
+        array.set(higherBarsValArray, array.size(higherBarsValArray)-1, val)
+        float wSum  = 0
+        float wSumVal = 0
+        for i = 0 to array.size(higherBarsValArray) -1
+            float thisWeight = getAvgWeight(i+1, array.size(higherBarsValArray), weightOption, ifLately)
+            wSum    += thisWeight
+            wSumVal += thisWeight * array.get(higherBarsValArray, i)
+        wkWeightMA := wSumVal / wSum
+    wkWeightMA
+// 注意: 下面函数只能复制使用
+// 使用时必须先复制 makeHigherTimeframeBarsValArray()
+HigherTimeframeWeightedMA(float val, simple int higherBarN, simple string higherTimeframe, AvgWeightOptionEnum weightOption, simple bool ifLately = true)=>
+    if (not ifLately) and (weightOption == AvgWeightOptionEnum.SMA or 
+                           weightOption == AvgWeightOptionEnum.EMA or
+                           weightOption == AvgWeightOptionEnum.RMA or
+                           weightOption == AvgWeightOptionEnum.WMA or
+                           weightOption == AvgWeightOptionEnum.DCA )
+        runtime.error(str.tostring(weightOption) + ' weightOption不支持倒序计算')
+    float ma = switch weightOption
+        AvgWeightOptionEnum.SMA     => HigherTimeframeSMA(val, higherBarN, higherTimeframe)
+        AvgWeightOptionEnum.EMA     => HigherTimeframeEMA(val, higherBarN, higherTimeframe)
+        AvgWeightOptionEnum.RMA     => HigherTimeframeRMA(val, higherBarN, higherTimeframe)
+        AvgWeightOptionEnum.WMA     => HigherTimeframeWMA(val, higherBarN, higherTimeframe)
+        AvgWeightOptionEnum.DCA     => HigherTimeframeDCA(val, higherBarN, higherTimeframe)
+        AvgWeightOptionEnum.LINEAR  => higherTimeframeWeightedMA(val, higherBarN, higherTimeframe, weightOption, ifLately)
+        AvgWeightOptionEnum.FIB     => higherTimeframeWeightedMA(val, higherBarN, higherTimeframe, weightOption, ifLately)
+        AvgWeightOptionEnum.NORMAL  => higherTimeframeWeightedMA(val, higherBarN, higherTimeframe, weightOption, ifLately)
+        AvgWeightOptionEnum.TSN     => higherTimeframeWeightedMA(val, higherBarN, higherTimeframe, weightOption, ifLately)
+    ma
+
 
 // 下面是一个示例
-higherBarN      = input.int(14, 'higherBarN', group = 'higherTimeframe')
-HigherTimeframe = input.string('1D', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'], group = 'higherTimeframe')
-[higherTimeframe, higherOverBarN, higherTimeframeMulti] = HigherTimeframeValid(higherBarN, HigherTimeframe)
-float higherSMA = HigherTimeframeSMA(close, higherBarN, higherTimeframe)
-plot(higherSMA, 'higherSMA', display = display.none)
-float higherEMA = HigherTimeframeEMA(close, higherBarN, higherTimeframe)
-plot(higherEMA, 'higherEMA', display = display.none)
-float higherRMA = HigherTimeframeRMA(close, higherBarN, higherTimeframe)
-plot(higherRMA, 'higherRMA', display = display.none)
-float higherWMA = HigherTimeframeWMA(close, higherBarN, higherTimeframe)
-plot(higherWMA, 'higherWMA', display = display.none)
-float higherDCA = HigherTimeframeDCA(close, higherBarN, higherTimeframe)
-plot(higherDCA, 'higherDCA', display = display.none)
+higherBarN          = input.int(14, 'higherBarN', group = 'higherTimeframe')
+HigherTimeframe     = input.string('1D', 'HigherTimeframe', options=['asChart', '2M', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'], group = 'higherTimeframe')
+weightOption        = input.enum(AvgWeightOptionEnum.NORMAL, 'weightOption', group = 'higherTimeframe')
+ReverseWeightOption = input.enum(ReverseAvgWeightOptionEnum.NORMAL, 'ReverseWeightOption', group = 'higherTimeframe')
+simple AvgWeightOptionEnum reverseWeightOption = ReverseWeightOptionToSTD(ReverseWeightOption)
+[higherTimeframe, higherTimeframeMulti] = HigherTimeframeValid(HigherTimeframe)
 
-weightOption = input.enum(AvgWeightOptionEnum.NORMAL, 'weightOption', group = 'higherTimeframe')
-float higherWeightMA = HigherTimeframeWeightedMA2(close, higherBarN, higherTimeframe, weightOption, true)
-plot(higherWeightMA, 'higherWeightMA', display = display.none)
-float rHigherWeightMA = HigherTimeframeWeightedMA2(close, higherBarN, higherTimeframe, weightOption, false)
-plot(rHigherWeightMA, 'rHigherWeightMA', display = display.none) 
+float higherWeightMA = HigherTimeframeWeightedMA(close, higherBarN, higherTimeframe, weightOption, true)
+plot(higherWeightMA, 'MA', display = display.none)
+
+float rHigherWeightMA = HigherTimeframeWeightedMA(close, higherBarN, higherTimeframe, reverseWeightOption, false)
+plot(rHigherWeightMA, 'rvsMA', display = display.none) 
 
 //#endregion // HigherTimeframe
 
