@@ -2,7 +2,7 @@
 indicator("wkHigherTimeframeMA")
 
 //#region // wkFunc
-import Victortian1987/wkFunctions/51 as wkFunc
+import Victortian1987/wkFunctions/54 as wkFunc
 
 // 注意: 下面函数只能复制使用
 makeHigherTimeframeBarsValArray(float val, simple int higherBarN, simple string higherTimeframe) =>
@@ -24,13 +24,6 @@ HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimefra
     if array.size(higherBarsValArray) > 0
         higherSMA := array.sum(higherBarsValArray) / array.size(higherBarsValArray)
     higherSMA
-
-// // 注意: 下面函数只能复制使用
-// HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
-//     float higherTimeframe_N1_SMA = WKSMA(val, higherBarN-1)
-//     float valN1SUM = (higherBarN-1)*higherTimeframe_N1_SMA
-//     float last_N1_valN1SUM = request.security(syminfo.tickerid, higherTimeframe, valN1SUM[1], lookahead = barmerge.lookahead_on)
-//     (val + last_N1_valN1SUM)/higherBarN
 
 // 注意: 下面函数只能复制使用
 // 使用时必须先复制 makeHigherTimeframeBarsValArray()
@@ -79,13 +72,6 @@ HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimefra
         higherWMA := wSumVal / wSum
     higherWMA
 
-// // 注意: 下面函数只能复制使用
-// HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimeframe)=>
-//     float higherTimeframe_N1_WMA = WKWMA(val, higherBarN-1)
-//     float valN1WSUM = 0.5 * higherBarN * (higherBarN-1) * higherTimeframe_N1_WMA
-//     float last_N1_valN1WSUM = request.security(syminfo.tickerid, higherTimeframe, valN1WSUM[1], lookahead = barmerge.lookahead_on)
-//     (higherBarN * val + last_N1_valN1WSUM) / (0.5 * higherBarN * (higherBarN + 1) )
-
 // 注意: 下面函数只能复制使用
 // 使用时必须先复制 makeHigherTimeframeBarsValArray()
 HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimeframe)=>
@@ -99,16 +85,6 @@ HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimef
             SumCoin += array.get(higherBarsCoinArray, i)
         higherDCA := eachVirtualDollar * array.size(higherBarsCoinArray) / SumCoin
     higherDCA
-
-// // 注意: 下面函数只能复制使用
-// HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimeframe)=>
-//     simple float eachVirtualDollar = 100000
-//     float higherTimeframe_N1_DCA        =  WKDCA(price, higherBarN-1)
-//     float last_N1_DCA = request.security(syminfo.tickerid, higherTimeframe, higherTimeframe_N1_DCA[1], lookahead = barmerge.lookahead_on)
-//     float higherTimeframe_N1_allFund    =  (higherBarN-1) * eachVirtualDollar
-//     float higherTimeframe_N1_allCoins   =  higherTimeframe_N1_allFund / last_N1_DCA
-//     float currentBarCoins = eachVirtualDollar / price
-//     higherBarN * eachVirtualDollar / (higherTimeframe_N1_allCoins + currentBarCoins)
 
 // 注意: 下面函数只能复制使用
 // 使用时必须先复制 makeHigherTimeframeBarsValArray()
@@ -150,7 +126,6 @@ HigherTimeframeWeightedMA(float val, simple int higherBarN, simple string higher
 
 //#region // main
 
-
 higherBarN          = input.int(14, 'higherBarN', group = 'higherTimeframe')
 HigherTimeframe     = input.string('1D', 'HigherTimeframe', options=['asChart', '2M', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'], group = 'higherTimeframe')
 weightOption        = input.enum(wkFunc.AvgWeightOptionEnum.NORMAL, 'weightOption', group = 'higherTimeframe')
@@ -158,16 +133,101 @@ ReverseWeightOption = input.enum(wkFunc.ReverseAvgWeightOptionEnum.NORMAL, 'Reve
 simple wkFunc.AvgWeightOptionEnum reverseWeightOption = wkFunc.ReverseWeightOptionToSTD(ReverseWeightOption)
 [higherTimeframe, higherTimeframeMulti] = wkFunc.HigherTimeframeValid(HigherTimeframe)
 
-float higherWeightMA = HigherTimeframeWeightedMA(close, higherBarN, higherTimeframe, weightOption, true)
-plot(higherWeightMA, 'MA', display = display.none)
 
-float higherWeightMA2 = wkFunc.HigherTimeframeWeightedMA2(close, higherBarN, higherTimeframe, weightOption, true)
-plot(higherWeightMA2, 'MA2', display = display.none)
+float higherSMA = HigherTimeframeSMA(close, higherBarN, higherTimeframe)
+plot(higherSMA, 'SMA', display = display.none)
 
-float rHigherWeightMA = HigherTimeframeWeightedMA(close, higherBarN, higherTimeframe, reverseWeightOption, false)
-plot(rHigherWeightMA, 'rvsMA', display = display.none) 
+float higherEMA = HigherTimeframeEMA(close, higherBarN, higherTimeframe)
+plot(higherEMA, 'EMA', display = display.none)
+
+float higherRMA = HigherTimeframeRMA(close, higherBarN, higherTimeframe)
+plot(higherRMA, 'RMA', display = display.none)
+
+float higherWMA = HigherTimeframeWMA(close, higherBarN, higherTimeframe)
+plot(higherWMA, 'WMA', display = display.none)
+
+float higherDCA = HigherTimeframeDCA(close, higherBarN, higherTimeframe)
+plot(higherDCA, 'DCA', display = display.none)
+
+float higherWeightA = HigherTimeframeWeightedMA(close, higherBarN, higherTimeframe, weightOption, true)
+plot(higherWeightA, 'weightA', display = display.none)
+
+float higherWeightAR = HigherTimeframeWeightedMA(close, higherBarN, higherTimeframe, reverseWeightOption, false)
+plot(higherWeightAR, 'weightAR', display = display.none)
+
+float higherSMA2 = wkFunc.HigherTimeframeSMA2(close, higherBarN, higherTimeframe)
+plot(higherSMA2, 'SMA2', display = display.none)
+
+float higherEMA2 = wkFunc.HigherTimeframeEMA2(close, higherBarN, higherTimeframe)
+plot(higherEMA2, 'EMA2', display = display.none)
+
+float higherRMA2 = wkFunc.HigherTimeframeRMA2(close, higherBarN, higherTimeframe)
+plot(higherRMA2, 'RMA2', display = display.none)
+
+float higherWMA2 = wkFunc.HigherTimeframeWMA2(close, higherBarN, higherTimeframe)
+plot(higherWMA2, 'WMA2', display = display.none)
+
+float higherDCA2 = wkFunc.HigherTimeframeDCA2(close, higherBarN, higherTimeframe)
+plot(higherDCA2, 'DCA2', display = display.none)
+
+float higherWeightA2 = wkFunc.HigherTimeframeWeightedMA2(close, higherBarN, higherTimeframe, weightOption, true)
+plot(higherWeightA2, 'weightA2', display = display.none)
+
+float higherWeightAR2 = wkFunc.HigherTimeframeWeightedMA2(close, higherBarN, higherTimeframe, reverseWeightOption, false)
+plot(higherWeightAR2, 'weightAR2', display = display.none)
 
 //#endregion // main
+
+
+
+//#region // alert
+
+[isConfirmedBar, isHistoryBar, isHalfRealTimeBar, isFullRealTimeBar, runningWell, onBarSequence, runningTimePeriod] = 
+     wkFunc.BarState()
+
+float runningTimePeriodHour = runningTimePeriod / 1000 / 3600
+
+int alertTimeInterval = math.ceil(close * 100)
+varip int lastAlertTime = 0
+if barstate.isrealtime and (timenow - lastAlertTime > alertTimeInterval)
+    lastAlertTime := timenow
+    string alertMessage = 'runningTimePeriodHour: ' + wkFunc.Fstring(runningTimePeriodHour) + '\n' + '\n' +
+                          'higherSMA : '        + wkFunc.Fstring(higherSMA)                 + '\n' + 
+                          'higherSMA2: '        + wkFunc.Fstring(higherSMA2)                + '\n' + 
+                          'higherEMA : '        + wkFunc.Fstring(higherEMA)                 + '\n' + 
+                          'higherEMA2: '        + wkFunc.Fstring(higherEMA2)                + '\n' + 
+                          'higherRMA : '        + wkFunc.Fstring(higherRMA)                 + '\n' + 
+                          'higherRMA2: '        + wkFunc.Fstring(higherRMA2)                + '\n' + 
+                          'higherWMA : '        + wkFunc.Fstring(higherWMA)                 + '\n' + 
+                          'higherWMA2: '        + wkFunc.Fstring(higherWMA2)                + '\n' + 
+                          'higherDCA : '        + wkFunc.Fstring(higherDCA)                 + '\n' + 
+                          'higherDCA2: '        + wkFunc.Fstring(higherDCA2)                + '\n' + 
+                          'higherWeightA : '    + wkFunc.Fstring(higherWeightA)             + '\n' + 
+                          'higherWeightA2: '    + wkFunc.Fstring(higherWeightA2)            + '\n' + 
+                          'higherWeightAR : '   + wkFunc.Fstring(higherWeightAR)            + '\n' + 
+                          'higherWeightAR2: '   + wkFunc.Fstring(higherWeightAR2)
+
+    alert(alertMessage, alert.freq_all)
+
+
+//#endregion // alert
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

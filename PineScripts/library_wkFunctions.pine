@@ -3,7 +3,7 @@
 // @description - wkFunc
 
 library("wkFunctions")
-// import Victortian1987/wkFunctions/52 as wkFunc
+// import Victortian1987/wkFunctions/54 as wkFunc
 
 // syminfo: 
 // tickerid: BINANCE:BTCUSDT.P
@@ -387,62 +387,90 @@ export HigherTimeframeValid(simple string HigherTimeframe) =>
     simple int higherTimeframeMulti = math.round(higherTimeframeSeconds / chartTimeFrameSeconds)
     [higherTimeframe, higherTimeframeMulti]
 
-export CurrentOnHigherTimeframeClose(simple string higherTimeframe) =>
-    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
-    time_close == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time_close[1], lookahead = barmerge.lookahead_on) )
-
-export CurrentOnHigherTimeframeOpen(simple string higherTimeframe) =>
-    simple int higherTimeframeSeconds = timeframe.in_seconds(higherTimeframe)
-    time == (higherTimeframeSeconds * 1000 +  request.security(syminfo.tickerid, higherTimeframe, time[1], lookahead = barmerge.lookahead_on) )
+export IsNewHigherTimeframe(simple string higherTimeframe) => 
+    int lastHigherTime = request.security(syminfo.tickerid, higherTimeframe, time[1], lookahead = barmerge.lookahead_on)
+    var int rcdLastHigherTime = 0 // lastHigherTime
+    bool isNewHigherTime = lastHigherTime != rcdLastHigherTime
+    if isNewHigherTime
+        rcdLastHigherTime := lastHigherTime
+    isNewHigherTime
 
 // 下面函数可以export, 但是可能会出现积累有效K线不足的情况 // 谨慎使用
 export HigherTimeframeSMA2(float val, simple int higherBarN, simple string higherTimeframe)=>
+    int lastHigherTime = request.security(syminfo.tickerid, higherTimeframe, time[1], lookahead = barmerge.lookahead_on)
+    var int rcdLastHigherTime = 0
+    bool isNewHigherTime = lastHigherTime != rcdLastHigherTime
+    if isNewHigherTime
+        rcdLastHigherTime := lastHigherTime
     varip array<float> higherTimeframeValArray = array.new<float>()
-    float wkSMA = na
-    varip int lastAddArrayTime = 0
-    if (time > lastAddArrayTime) and CurrentOnHigherTimeframeOpen(higherTimeframe)
-        lastAddArrayTime := time
+    float higherSMA = na
+    varip int latestRcdHigherTime = 0
+    if (time > latestRcdHigherTime) and isNewHigherTime // IsNewHigherTimeframe(higherTimeframe)
+        latestRcdHigherTime := time
         array.push(higherTimeframeValArray, val)
     if array.size(higherTimeframeValArray) > higherBarN
         array.shift(higherTimeframeValArray)
     if array.size(higherTimeframeValArray) > 0
         array.set(higherTimeframeValArray, array.size(higherTimeframeValArray)-1, val)
-        wkSMA := array.sum(higherTimeframeValArray) / array.size(higherTimeframeValArray)
-    wkSMA
+        higherSMA := array.sum(higherTimeframeValArray) / array.size(higherTimeframeValArray)
+    higherSMA
 
 // 下面函数可以export, 但是可能会出现积累有效K线不足的情况 // 谨慎使用
 export HigherTimeframeEMA2(float val, simple int higherBarN, simple string higherTimeframe)=>
+    int lastHigherTime = request.security(syminfo.tickerid, higherTimeframe, time[1], lookahead = barmerge.lookahead_on)
+    var int rcdLastHigherTime = 0 // lastHigherTime
+    bool isNewHigherTime = lastHigherTime != rcdLastHigherTime
+    if isNewHigherTime
+        rcdLastHigherTime := lastHigherTime
     varip int onHigherBarN = 1
     int useHigherBarN = onHigherBarN > higherBarN ? higherBarN : onHigherBarN
     float alpha = 2.0 / (useHigherBarN + 1)
     varip float lastHigherEMA = val
-    float ema = val * alpha + lastHigherEMA * (1-alpha)
-    if barstate.isconfirmed and CurrentOnHigherTimeframeClose(higherTimeframe)
-        lastHigherEMA   := ema
-        onHigherBarN    += 1
-    ema
+    float higherEMA = val * alpha + lastHigherEMA * (1-alpha)
+    varip int latestRcdHigherTime = 0
+    if (time > latestRcdHigherTime) and isNewHigherTime
+        latestRcdHigherTime     := time
+        lastHigherEMA           := higherEMA[1]
+        onHigherBarN            += 1
+        alpha                   := 2.0 / ((onHigherBarN > higherBarN ? higherBarN : onHigherBarN) + 1)
+        higherEMA               := val * alpha + lastHigherEMA * (1-alpha)
+    higherEMA
 
 // 下面函数可以export, 但是可能会出现积累有效K线不足的情况 // 谨慎使用
 export HigherTimeframeRMA2(float val, simple int higherBarN, simple string higherTimeframe)=>
+    int lastHigherTime = request.security(syminfo.tickerid, higherTimeframe, time[1], lookahead = barmerge.lookahead_on)
+    var int rcdLastHigherTime = 0 // lastHigherTime
+    bool isNewHigherTime = lastHigherTime != rcdLastHigherTime
+    if isNewHigherTime
+        rcdLastHigherTime := lastHigherTime
     varip int onHigherBarN = 1
     int useHigherBarN = onHigherBarN > higherBarN ? higherBarN : onHigherBarN
     float alpha = 1.0 / useHigherBarN
     varip float lastHigherRMA = val
-    float rma = val * alpha + lastHigherRMA * (1-alpha)
-    if barstate.isconfirmed and CurrentOnHigherTimeframeClose(higherTimeframe)
-        lastHigherRMA   := rma
-        onHigherBarN    += 1
-    rma
+    float higherRMA = val * alpha + lastHigherRMA * (1-alpha)
+    varip int latestRcdHigherTime = 0
+    if (time > latestRcdHigherTime) and isNewHigherTime
+        latestRcdHigherTime     := time
+        lastHigherRMA           := higherRMA[1]
+        onHigherBarN            += 1
+        alpha                   := 1.0 / (onHigherBarN > higherBarN ? higherBarN : onHigherBarN)
+        higherRMA               := val * alpha + lastHigherRMA * (1-alpha)
+    higherRMA
 
 // 下面函数可以export, 但是可能会出现积累有效K线不足的情况 // 谨慎使用
 export HigherTimeframeWMA2(float val, simple int higherBarN, simple string higherTimeframe)=>
+    int lastHigherTime = request.security(syminfo.tickerid, higherTimeframe, time[1], lookahead = barmerge.lookahead_on)
+    var int rcdLastHigherTime = 0
+    bool isNewHigherTime = lastHigherTime != rcdLastHigherTime
+    if isNewHigherTime
+        rcdLastHigherTime := lastHigherTime
     varip array<float> higherTimeframeValArray = array.new<float>()
-    float wSumVal = 0
-    float wSum    = 0
-    float wkWMA   = na
-    varip int lastAddArrayTime = 0
-    if (time > lastAddArrayTime) and CurrentOnHigherTimeframeOpen(higherTimeframe)
-        lastAddArrayTime := time
+    float wSumVal       = 0
+    float wSum          = 0
+    float higherWMA     = na
+    varip int latestRcdHigherTime = 0
+    if (time > latestRcdHigherTime) and isNewHigherTime
+        latestRcdHigherTime := time
         array.push(higherTimeframeValArray, val)
     if array.size(higherTimeframeValArray) > higherBarN
         array.shift(higherTimeframeValArray)
@@ -452,36 +480,50 @@ export HigherTimeframeWMA2(float val, simple int higherBarN, simple string highe
             float thisWeight = i + 1
             wSum    += thisWeight
             wSumVal += thisWeight * array.get(higherTimeframeValArray, i)
-        wkWMA := wSumVal / wSum
-    wkWMA
+        higherWMA := wSumVal / wSum
+    higherWMA
     
 
 // 下面函数可以export, 但是可能会出现积累有效K线不足的情况 // 谨慎使用
 export HigherTimeframeDCA2(float price, simple int higherBarN, simple string higherTimeframe)=>
+    int lastHigherTime = request.security(syminfo.tickerid, higherTimeframe, time[1], lookahead = barmerge.lookahead_on)
+    var int rcdLastHigherTime = 0
+    bool isNewHigherTime = lastHigherTime != rcdLastHigherTime
+    if isNewHigherTime
+        rcdLastHigherTime := lastHigherTime
     simple float eachVirtualDollar = 100000
     varip array<float> higherTimeframeCoinsArray = array.new<float>()
     float currentBarCoins = eachVirtualDollar / price
-    float wkDCA = na
-    varip int lastAddArrayTime = 0
-    if (time > lastAddArrayTime) and CurrentOnHigherTimeframeOpen(higherTimeframe)
-        lastAddArrayTime := time
+    float higherDCA = na
+    varip int latestRcdHigherTime = 0
+    if (time > latestRcdHigherTime) and isNewHigherTime
+        latestRcdHigherTime := time
         array.push(higherTimeframeCoinsArray, currentBarCoins)
     if array.size(higherTimeframeCoinsArray) > higherBarN
         array.shift(higherTimeframeCoinsArray)
     if array.size(higherTimeframeCoinsArray) > 0
         array.set(higherTimeframeCoinsArray, array.size(higherTimeframeCoinsArray)-1, currentBarCoins)
-        wkDCA := array.size(higherTimeframeCoinsArray) * eachVirtualDollar / array.sum(higherTimeframeCoinsArray)
-    wkDCA
+        higherDCA := array.size(higherTimeframeCoinsArray) * eachVirtualDollar / array.sum(higherTimeframeCoinsArray)
+    higherDCA
 
 // 下面函数可以export, 但是可能会出现积累有效K线不足的情况 // 谨慎使用
 higherTimeframeWeightedMA2(float val, simple int higherBarN, simple string higherTimeframe, AvgWeightOptionEnum weightOption, simple bool ifLately = true)=>
+    int lastHigherTime = request.security(syminfo.tickerid, higherTimeframe, time[1], lookahead = barmerge.lookahead_on)
+    var int rcdLastHigherTime = 0
+    bool isNewHigherTime = lastHigherTime != rcdLastHigherTime
+    if isNewHigherTime
+        rcdLastHigherTime := lastHigherTime
+    
+    
+    
+    
     varip array<float> higherTimeframeValArray = array.new<float>()
-    float wSumVal = 0
-    float wSum    = 0
-    float wkWeightMA = na
-    varip int lastAddArrayTime = 0
-    if (time > lastAddArrayTime) and CurrentOnHigherTimeframeOpen(higherTimeframe)
-        lastAddArrayTime := time
+    float wSumVal           = 0
+    float wSum              = 0
+    float higherWeightMA    = na
+    varip int latestRcdHigherTime = 0
+    if (time > latestRcdHigherTime) and isNewHigherTime
+        latestRcdHigherTime := time
         array.push(higherTimeframeValArray, val)
     if array.size(higherTimeframeValArray) > higherBarN
         array.shift(higherTimeframeValArray)
@@ -489,10 +531,10 @@ higherTimeframeWeightedMA2(float val, simple int higherBarN, simple string highe
         array.set(higherTimeframeValArray, array.size(higherTimeframeValArray)-1, val)
         for i = 0 to array.size(higherTimeframeValArray) -1
             float thisWeight = getAvgWeight(i+1, array.size(higherTimeframeValArray), weightOption, ifLately)
-            wSum    += thisWeight
-            wSumVal += thisWeight * array.get(higherTimeframeValArray, i)
-        wkWeightMA := wSumVal / wSum
-    wkWeightMA
+            wSum        += thisWeight
+            wSumVal     += thisWeight * array.get(higherTimeframeValArray, i)
+        higherWeightMA  := wSumVal / wSum
+    higherWeightMA
 export HigherTimeframeWeightedMA2(float val, simple int higherBarN, simple string higherTimeframe, AvgWeightOptionEnum weightOption, simple bool ifLately = true)=>
     if (not ifLately) and (weightOption == AvgWeightOptionEnum.SMA or 
                            weightOption == AvgWeightOptionEnum.EMA or
@@ -537,13 +579,6 @@ HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimefra
     if array.size(higherBarsValArray) > 0
         higherSMA := array.sum(higherBarsValArray) / array.size(higherBarsValArray)
     higherSMA
-
-// // 注意: 下面函数只能复制使用
-// HigherTimeframeSMA(float val, simple int higherBarN, simple string higherTimeframe)=>
-//     float higherTimeframe_N1_SMA = WKSMA(val, higherBarN-1)
-//     float valN1SUM = (higherBarN-1)*higherTimeframe_N1_SMA
-//     float last_N1_valN1SUM = request.security(syminfo.tickerid, higherTimeframe, valN1SUM[1], lookahead = barmerge.lookahead_on)
-//     (val + last_N1_valN1SUM)/higherBarN
 
 // 注意: 下面函数只能复制使用
 // 使用时必须先复制 makeHigherTimeframeBarsValArray()
@@ -592,13 +627,6 @@ HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimefra
         higherWMA := wSumVal / wSum
     higherWMA
 
-// // 注意: 下面函数只能复制使用
-// HigherTimeframeWMA(float val, simple int higherBarN, simple string higherTimeframe)=>
-//     float higherTimeframe_N1_WMA = WKWMA(val, higherBarN-1)
-//     float valN1WSUM = 0.5 * higherBarN * (higherBarN-1) * higherTimeframe_N1_WMA
-//     float last_N1_valN1WSUM = request.security(syminfo.tickerid, higherTimeframe, valN1WSUM[1], lookahead = barmerge.lookahead_on)
-//     (higherBarN * val + last_N1_valN1WSUM) / (0.5 * higherBarN * (higherBarN + 1) )
-
 // 注意: 下面函数只能复制使用
 // 使用时必须先复制 makeHigherTimeframeBarsValArray()
 HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimeframe)=>
@@ -612,16 +640,6 @@ HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimef
             SumCoin += array.get(higherBarsCoinArray, i)
         higherDCA := eachVirtualDollar * array.size(higherBarsCoinArray) / SumCoin
     higherDCA
-
-// // 注意: 下面函数只能复制使用
-// HigherTimeframeDCA(float price, simple int higherBarN, simple string higherTimeframe)=>
-//     simple float eachVirtualDollar = 100000
-//     float higherTimeframe_N1_DCA        =  WKDCA(price, higherBarN-1)
-//     float last_N1_DCA = request.security(syminfo.tickerid, higherTimeframe, higherTimeframe_N1_DCA[1], lookahead = barmerge.lookahead_on)
-//     float higherTimeframe_N1_allFund    =  (higherBarN-1) * eachVirtualDollar
-//     float higherTimeframe_N1_allCoins   =  higherTimeframe_N1_allFund / last_N1_DCA
-//     float currentBarCoins = eachVirtualDollar / price
-//     higherBarN * eachVirtualDollar / (higherTimeframe_N1_allCoins + currentBarCoins)
 
 // 注意: 下面函数只能复制使用
 // 使用时必须先复制 makeHigherTimeframeBarsValArray()
