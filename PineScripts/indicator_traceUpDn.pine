@@ -8,7 +8,7 @@ import Victortian1987/wkFunctions/52 as wkFunc
 TraceUpDn = input.string('traceUp', options = ['traceUp', 'traceDn'])
 simple bool traceUp = TraceUpDn == 'traceUp'
 simple bool traceDn = TraceUpDn == 'traceDn'
-traceChg = 0.01 * input.float(1.5, 'traceChg(%)')
+traceChg = 0.01 * input.float(1.5, 'traceChg(%)', minval = 0)
 
 FromYear  = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "From"    , group = "From" , display = display.none )
 FromMonth = input.int   (12   , "M" , minval = 1    , maxval = 12   , inline = "From"    , group = "From" , display = display.none )
