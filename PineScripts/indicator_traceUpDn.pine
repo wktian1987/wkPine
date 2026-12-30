@@ -27,8 +27,11 @@ if (activeAfterPrice and ActivePrice == 0 ) or ( (not activeAfterPrice) and (Act
 
 int checkTime = barstate.isrealtime ? timenow : time_close
 bool onTraceTime = checkTime > fromTime
-varip float activePrice = activeAfterPrice ? ActivePrice : na
-if na(activePrice) and onTraceTime
+
+varip float activePrice = na
+if na(activePrice) and onTraceTime and      activeAfterPrice
+    activePrice := ActivePrice
+if na(activePrice) and onTraceTime and (not activeAfterPrice)
     activePrice := close
 
 varip bool activeAfterPriceReady    = not activeAfterPrice
@@ -139,6 +142,8 @@ if barstate.isrealtime and thereNewTarget and (timenow - lastNotDoneAlert > notD
                           'traceFrom ' + wkFunc.Fstring(traceFromPrice) + ' ' + wkFunc.Fstring(100*(close-traceFromPrice)/traceFromPrice, -1, true) + ' % -> currrentClose ' + wkFunc.Fstring(close) +'\n'
 
     alert(alertMessage, alert.freq_all)
+
+
 
 
 
