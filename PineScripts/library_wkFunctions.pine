@@ -3,7 +3,7 @@
 // @description - wkFunc
 
 library("wkFunctions")
-// import Victortian1987/wkFunctions/54 as wkFunc
+// import Victortian1987/wkFunctions/55 as wkFunc
 
 // syminfo: 
 // tickerid: BINANCE:BTCUSDT.P
@@ -19,6 +19,7 @@ library("wkFunctions")
 //                          "basecurrency: "   + syminfo.basecurrency  + '\n' +
 //                          "currency: "       + syminfo.currency      + '\n\n'
 
+
 // planedScriptFromYear  = input.int   (2026 , "Y" , minval = 1970 , maxval = 2026 , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
 // planedScriptFromMonth = input.int   (12   , "M" , minval = 1    , maxval = 12   , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
 // planedScriptFromDay   = input.int   (1    , "D" , minval = 1    , maxval = 31   , inline = "planedScriptFrom"    , group = "planedScriptFrom" , display = display.none    )
@@ -26,7 +27,6 @@ library("wkFunctions")
 // planedScriptFromM     = input.int   (0    , "M" , minval = 0    , maxval = 59   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
 // planedScriptFromUTC   = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "planedScriptFromT"   , group = "planedScriptFrom" , display = display.none    )
 // simple int plannedScriptFromTime  = timestamp("UTC+" + str.tostring(planedScriptFromUTC), planedScriptFromYear, planedScriptFromMonth, planedScriptFromDay, planedScriptFromH, planedScriptFromM, 0)
-
 export BarState(simple int plannedScriptFromTime = na) =>
     bool       isConfirmedBar           = barstate.isconfirmed
     varip bool runningWell              = na(plannedScriptFromTime) ? true : (timenow < plannedScriptFromTime ? true : false)
@@ -430,7 +430,7 @@ export HigherTimeframeEMA2(float val, simple int higherBarN, simple string highe
     varip int latestRcdHigherTime = 0
     if (time > latestRcdHigherTime) and isNewHigherTime
         latestRcdHigherTime     := time
-        lastHigherEMA           := higherEMA[1]
+        lastHigherEMA           := na(higherEMA[1]) ? lastHigherEMA : higherEMA[1]
         onHigherBarN            += 1
         alpha                   := 2.0 / ((onHigherBarN > higherBarN ? higherBarN : onHigherBarN) + 1)
         higherEMA               := val * alpha + lastHigherEMA * (1-alpha)
@@ -451,7 +451,7 @@ export HigherTimeframeRMA2(float val, simple int higherBarN, simple string highe
     varip int latestRcdHigherTime = 0
     if (time > latestRcdHigherTime) and isNewHigherTime
         latestRcdHigherTime     := time
-        lastHigherRMA           := higherRMA[1]
+        lastHigherRMA           := na(higherRMA[1]) ? lastHigherRMA : higherRMA[1]
         onHigherBarN            += 1
         alpha                   := 1.0 / (onHigherBarN > higherBarN ? higherBarN : onHigherBarN)
         higherRMA               := val * alpha + lastHigherRMA * (1-alpha)
@@ -513,10 +513,6 @@ higherTimeframeWeightedMA2(float val, simple int higherBarN, simple string highe
     bool isNewHigherTime = lastHigherTime != rcdLastHigherTime
     if isNewHigherTime
         rcdLastHigherTime := lastHigherTime
-    
-    
-    
-    
     varip array<float> higherTimeframeValArray = array.new<float>()
     float wSumVal           = 0
     float wSum              = 0

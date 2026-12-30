@@ -17,9 +17,28 @@ FromH     = input.int   (15   , "H" , minval = 0    , maxval = 23   , inline = "
 FromM     = input.int   (28   , "M" , minval = 0    , maxval = 59   , inline = "FromT"   , group = "From" , display = display.none )
 FromUTC   = input.int   (8    , "+" , minval = 0    , maxval = 12   , inline = "FromT"   , group = "From" , display = display.none )
 simple int fromTime  = timestamp("UTC+" + str.tostring(FromUTC), FromYear, FromMonth, FromDay, FromH, FromM, 0)
+if barstate.isrealtime and time <= fromTime
+    runtime.error('fromTime cannot be in the future')
+
+activeAfterPrice = input.bool(true, 'activeAfterPrice', display = display.none)
+ActivePrice      = input.float(0, 'ActivePrice', minval = 0, active = activeAfterPrice)
+if (activeAfterPrice and ActivePrice == 0 ) or ( (not activeAfterPrice) and (ActivePrice > 0) )
+    runtime.error('ActivePrice must be 0 if activeAfterPrice is false, and must be > 0 if activeAfterPrice is true')
 
 int checkTime = barstate.isrealtime ? timenow : time_close
 bool onTraceTime = checkTime > fromTime
+varip float activePrice = activeAfterPrice ? ActivePrice : na
+if na(activePrice) and onTraceTime
+    activePrice := close
+
+varip bool activeAfterPriceReady    = not activeAfterPrice
+varip bool toAlertActivePrice       = false
+if (not activeAfterPriceReady) and onTraceTime and traceUp and low < activePrice
+    activeAfterPriceReady := true
+    toAlertActivePrice    := true
+if (not activeAfterPriceReady) and onTraceTime and traceDn and high > activePrice
+    activeAfterPriceReady := true
+    toAlertActivePrice    := true
 
 varip float traceFromPrice  = na
 varip bool  DoneTrace       = false
@@ -32,7 +51,7 @@ varip float traceTargetPrice = na
 varip bool thisBarNewTarget = false
 thisBarNewTarget := barstate.isnew ? false : thisBarNewTarget
 
-if na(traceFromPrice) and onTraceTime
+if na(traceFromPrice) and onTraceTime and activeAfterPriceReady
     traceFromPrice := switch
         traceUp => low
         traceDn => high
@@ -40,22 +59,22 @@ if na(traceFromPrice) and onTraceTime
         traceUp => traceFromPrice * (1+traceChg)
         traceDn => traceFromPrice * (1-traceChg)
     thisBarNewTarget := true
-if onTraceTime and traceUp and (not DoneTrace) and (not na(traceFromPrice)) and low  < traceFromPrice
+if onTraceTime and activeAfterPriceReady and traceUp and (not DoneTrace) and (not na(traceFromPrice)) and low  < traceFromPrice
     traceFromPrice      := low
     thereNewTarget      := true
     traceTargetPrice    := traceFromPrice * (1+traceChg)
     thisBarNewTarget    := true
-if onTraceTime and traceDn and (not DoneTrace) and (not na(traceFromPrice)) and high > traceFromPrice
+if onTraceTime and activeAfterPriceReady and traceDn and (not DoneTrace) and (not na(traceFromPrice)) and high > traceFromPrice
     traceFromPrice      := high
     thereNewTarget      := true
     traceTargetPrice    := traceFromPrice * (1-traceChg)
     thisBarNewTarget    := true
 
-if onTraceTime and traceUp and (not na(traceFromPrice)) and (not DoneTrace) and high > traceTargetPrice
+if onTraceTime and activeAfterPriceReady and traceUp and (not na(traceFromPrice)) and (not DoneTrace) and high > traceTargetPrice
     DoneTrace       := true
     traceFinalPrice := high
     doneTraceTime   := checkTime
-if onTraceTime and traceDn and (not na(traceFromPrice)) and (not DoneTrace) and low  < traceTargetPrice
+if onTraceTime and activeAfterPriceReady and traceDn and (not na(traceFromPrice)) and (not DoneTrace) and low  < traceTargetPrice
     DoneTrace       := true
     traceFinalPrice := high
     doneTraceTime   := checkTime
@@ -67,9 +86,10 @@ float showPrice = switch
     traceDn and barstate.isconfirmed                    => low
     =>                                                     close
 
-plot(traceTargetPrice   , 'traceTarget', DoneTrace ? color.red    :#d4abab)
-plot(showPrice          , 'showPrice'  , DoneTrace ? color.rgb(236, 225, 225) : color.rgb(158, 197, 230))
-plot(traceFromPrice     , 'traceFrom'  , DoneTrace ? color.yellow :#e7e7af)
+plot(showPrice          , 'showPrice'  , DoneTrace ? color.rgb(236, 225, 225) : color.rgb(158, 197, 230), style = plot.style_stepline )
+plot(activePrice        , 'activePrice', activeAfterPriceReady ? color.red : color.purple, style = plot.style_stepline )
+plot(traceFromPrice     , 'traceFrom'  , DoneTrace ? color.yellow :#e7e7af, style = plot.style_stepline )
+plot(traceTargetPrice   , 'traceTarget', DoneTrace ? color.red    :#d4abab, style = plot.style_stepline )
 
 simple float    gapChgToTargetAlertPctInterval  = traceChg / 10
 varip  float    rcdGapChgToTarget               = 0
@@ -80,6 +100,23 @@ if barstate.isrealtime and math.abs(gapChgToTarget-rcdGapChgToTarget) > gapChgTo
                           (traceUp ? '尚未触发TraceUp' : '尚未触发TraceDn')     + '\n'  +
                           '触发价格: ' + wkFunc.Fstring(traceTargetPrice) + ' ; ' + wkFunc.Fstring(100*(traceTargetPrice-close)/close, -1, true) + ' %' + '\n' +
                           'traceFrom ' + wkFunc.Fstring(traceFromPrice) + ' ' + wkFunc.Fstring(100*(close-traceFromPrice)/traceFromPrice, -1, true) + ' % -> currrentClose ' + wkFunc.Fstring(close) +'\n'
+    alert(alertMessage, alert.freq_all)
+
+
+const int activeAlertTimeInterval = 60 * 60 * 1000 // 每60分钟报警一次
+varip int lastActiveAlertTime = 0
+if barstate.isrealtime and activeAfterPrice and (not activeAfterPriceReady) and (timenow - lastActiveAlertTime > activeAlertTimeInterval)
+    lastActiveAlertTime := timenow
+    string alertMessage = '激活价格未触发: ' + '\n' +
+                          '当前价格: ' + wkFunc.Fstring(close) + ' ' + wkFunc.Fstring(100*(activePrice-close)/close, -1, true) + ' % -> ' + '\n' +
+                          '激活价格: ' + wkFunc.Fstring(activePrice)
+    alert(alertMessage, alert.freq_all)
+
+if toAlertActivePrice
+    toAlertActivePrice  := false
+    string alertMessage = '激活价格: ' + '\n' +
+                          '激活价格: ' + wkFunc.Fstring(activePrice) + '\n' +
+                          '激活时间: ' + wkFunc.MakeShortTimeString(checkTime)
     alert(alertMessage, alert.freq_all)
 
 const int doneAlertTimeInterval = 60 * 60 * 1000 // 每60分钟报警一次
@@ -102,7 +139,6 @@ if barstate.isrealtime and thereNewTarget and (timenow - lastNotDoneAlert > notD
                           'traceFrom ' + wkFunc.Fstring(traceFromPrice) + ' ' + wkFunc.Fstring(100*(close-traceFromPrice)/traceFromPrice, -1, true) + ' % -> currrentClose ' + wkFunc.Fstring(close) +'\n'
 
     alert(alertMessage, alert.freq_all)
-
 
 
 
