@@ -40,9 +40,7 @@ if barstate.islast
 string referTicker = input.symbol("NASDAQ:QQQ", "referTicker" , display = display.none, group='referBackgroundColor')
 bool   showBackground      = input.bool(true, "showBackground", display = display.none, group='referBackgroundColor')
 color  backgroundColor       = input.color(color.new(color.red, 91), "backgroundColor", display = display.none, group='referBackgroundColor')
-
 bool referActive = wkFunc.IfWithBackgroundColor(referTicker)
-
 bgcolor(showBackground and referActive ? backgroundColor : na)
 //#endregion // referBackgroundColor
 
