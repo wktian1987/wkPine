@@ -90,9 +90,9 @@ float showPrice = switch
     =>                                                     close
 
 plot(showPrice          , 'showPrice'  , DoneTrace ? color.rgb(236, 225, 225) : color.rgb(158, 197, 230), style = plot.style_stepline )
-plot(activePrice        , 'activePrice', activeAfterPriceReady ? color.red : color.purple, style = plot.style_stepline )
-plot(traceFromPrice     , 'traceFrom'  , DoneTrace ? color.yellow :#e7e7af, style = plot.style_stepline )
-plot(traceTargetPrice   , 'traceTarget', DoneTrace ? color.red    :#d4abab, style = plot.style_stepline )
+plot(activePrice        , 'activePrice', activeAfterPriceReady ? #db979793 : #f7def785, style = plot.style_stepline )
+plot(traceFromPrice     , 'traceFrom'  , DoneTrace ? #e0e09b :#e7e7af, style = plot.style_stepline )
+plot(traceTargetPrice   , 'traceTarget', DoneTrace ? #f53636    :#eec8c8, style = plot.style_stepline )
 
 simple float    gapChgToTargetAlertPctInterval  = traceChg / 10
 varip  float    rcdGapChgToTarget               = 0

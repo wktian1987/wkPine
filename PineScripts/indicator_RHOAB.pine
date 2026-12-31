@@ -1,22 +1,59 @@
 //@version=6
 indicator("RHOAB")
 
-import Victortian1987/wkFunctions/46 as wkFunc
+import Victortian1987/wkFunctions/55 as wkFunc
 
-string BaseAsset_symbol  =  input.symbol("CRYPTO:BTCUSD" , "BaseAsset_symbol " , group = "RHOAB", display = display.none)
+string BaseAsset_symbol  =  input.symbol("CRYPTO:BTCUSD" , "BaseAsset_symbol " ) //, group = "RHOAB", display = display.none)
 baseAsset_close =  request.security(BaseAsset_symbol, timeframe.main_period, close)
 
-higherBarN_RHOAB      = input.int(14, 'higherBarN', group = 'RHOAB')//, display = display.none)
-HigherTimeframe_RHOAB = input.string('1D', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D'], group = 'RHOAB')//, display = display.none)
-[higherTimeframe_RHOAB, higherOverBarN_RHOAB, higherTimeframeMulti_RHOAB] = wkFunc.HigherTimeframeValid(higherBarN_RHOAB, HigherTimeframe_RHOAB)
-[rhoA2B, rhoAup2B, rhoAdn2B, rhoB2A, rhoBup2A, rhoBdn2A, A2B, Aup2B, Adn2B, B2A, Bup2A, Bdn2A] =
+higherBarN_RHOAB      = input.int(14, 'higherBarN') //, group = 'RHOAB')//, display = display.none)
+HigherTimeframe_RHOAB = input.string('1D', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D']) //, group = 'RHOAB')//, display = display.none)
+[higherTimeframe_RHOAB, higherTimeframeMulti_RHOAB] = wkFunc.HigherTimeframeValid(HigherTimeframe_RHOAB)
+[mainTimeframe_rhoA2B     , 
+ mainTimeframe_rhoAup2B   , 
+ mainTimeframe_rhoAdn2B   , 
+ mainTimeframe_rhoB2A     , 
+ mainTimeframe_rhoBup2A   , 
+ mainTimeframe_rhoBdn2A   , 
+ mainTimeframe_A2B        , 
+ mainTimeframe_Aup2B      , 
+ mainTimeframe_Adn2B      , 
+ mainTimeframe_B2A        , 
+ mainTimeframe_Bup2A      , 
+ mainTimeframe_Bdn2A      ] =
      wkFunc.RHOAB(close, baseAsset_close, higherBarN_RHOAB)
+
+float rhoA2B        = na
+float rhoAup2B      = na
+float rhoAdn2B      = na
+float rhoB2A        = na
+float rhoBup2A      = na
+float rhoBdn2A      = na
+float A2B           = na
+float Aup2B         = na
+float Adn2B         = na
+float B2A           = na
+float Bup2A         = na
+float Bdn2A         = na
+
 if higherTimeframe_RHOAB != timeframe.main_period
-    [_rhoA2B, _rhoAup2B, _rhoAdn2B, _rhoB2A, _rhoBup2A, _rhoBdn2A, _A2B, _Aup2B, _Adn2B, _B2A, _Bup2A, _Bdn2A] = request.security (
-         syminfo.tickerid                                                                                                                       ,
-         higherTimeframe_RHOAB                                                                                                                  ,
-         [rhoA2B[1], rhoAup2B[1], rhoAdn2B[1], rhoB2A[1], rhoBup2A[1], rhoBdn2A[1], A2B[1], Aup2B[1], Adn2B[1], B2A[1], Bup2A[1], Bdn2A[1]]     ,
-         lookahead = barmerge.lookahead_on                                                                                                      )
+    [_rhoA2B, _rhoAup2B, _rhoAdn2B, _rhoB2A, _rhoBup2A, _rhoBdn2A, _A2B, _Aup2B, _Adn2B, _B2A, _Bup2A, _Bdn2A] = 
+     request.security (
+         syminfo.tickerid                   ,
+         higherTimeframe_RHOAB              ,
+         [mainTimeframe_rhoA2B[1]   , 
+          mainTimeframe_rhoAup2B[1] , 
+          mainTimeframe_rhoAdn2B[1] , 
+          mainTimeframe_rhoB2A[1]   , 
+          mainTimeframe_rhoBup2A[1] , 
+          mainTimeframe_rhoBdn2A[1] , 
+          mainTimeframe_A2B[1]      , 
+          mainTimeframe_Aup2B[1]    , 
+          mainTimeframe_Adn2B[1]    , 
+          mainTimeframe_B2A[1]      , 
+          mainTimeframe_Bup2A[1]    , 
+          mainTimeframe_Bdn2A[1]    ]       ,
+         lookahead = barmerge.lookahead_on  )
     rhoA2B      := _rhoA2B
     rhoAup2B    := _rhoAup2B
     rhoAdn2B    := _rhoAdn2B
@@ -30,18 +67,19 @@ if higherTimeframe_RHOAB != timeframe.main_period
     Bup2A       := _Bup2A
     Bdn2A       := _Bdn2A
 else
-    rhoA2B      := rhoA2B[1]
-    rhoAup2B    := rhoAup2B[1]
-    rhoAdn2B    := rhoAdn2B[1]
-    rhoB2A      := rhoB2A[1]
-    rhoBup2A    := rhoBup2A[1]
-    rhoBdn2A    := rhoBdn2A[1]
-    A2B         := A2B[1]
-    Aup2B       := Aup2B[1]
-    Adn2B       := Adn2B[1]
-    B2A         := B2A[1]
-    Bup2A       := Bup2A[1]
-    Bdn2A       := Bdn2A[1]
+    rhoA2B      := mainTimeframe_rhoA2B[1]
+    rhoAup2B    := mainTimeframe_rhoAup2B[1]
+    rhoAdn2B    := mainTimeframe_rhoAdn2B[1]
+    rhoB2A      := mainTimeframe_rhoB2A[1]
+    rhoBup2A    := mainTimeframe_rhoBup2A[1]
+    rhoBdn2A    := mainTimeframe_rhoBdn2A[1]
+    A2B         := mainTimeframe_A2B[1]
+    Aup2B       := mainTimeframe_Aup2B[1]
+    Adn2B       := mainTimeframe_Adn2B[1]
+    B2A         := mainTimeframe_B2A[1]
+    Bup2A       := mainTimeframe_Bup2A[1]
+    Bdn2A       := mainTimeframe_Bdn2A[1]
+
 simple int barN_RHOAB = math.min(higherBarN_RHOAB * higherTimeframeMulti_RHOAB, 672) // 最多取642K线平均, 30分钟线时正好14天
 float avgA2B      = wkFunc.WKSMA(A2B    , barN_RHOAB)
 float avgAup2B    = wkFunc.WKSMA(Aup2B  , barN_RHOAB)
@@ -73,24 +111,24 @@ color color_avgB2A      =  avgB2A   > 0 ? color_green : color_reddd
 color color_avgBup2A    =  avgBup2A > 0 ? color_green : color_reddd
 color color_avgBdn2A    =  avgBdn2A > 0 ? color_green : color_reddd
 
-plot(rhoA2B      , 'rhoA2B'     , color_rhoA2B   , display = display.none)
-plot(rhoAup2B    , 'rhoAup2B'   , color_rhoAup2B , display = display.none)
-plot(rhoAdn2B    , 'rhoAdn2B'   , color_rhoAdn2B , display = display.none)  
-plot(rhoB2A      , 'rhoB2A'     , color_rhoB2A   , display = display.none)
-plot(rhoBup2A    , 'rhoBup2A'   , color_rhoBup2A , display = display.none)
-plot(rhoBdn2A    , 'rhoBdn2A'   , color_rhoBdn2A , display = display.none)
-plot(A2B         , 'A2B'        , color_A2B      ) //, display = display.none)
-plot(Aup2B       , 'Aup2B'      , color_Aup2B    , display = display.none)
-plot(Adn2B       , 'Adn2B'      , color_Adn2B    , display = display.none)
-plot(B2A         , 'B2A'        , color_B2A      ) //, display = display.none)
-plot(Bup2A       , 'Bup2A'      , color_Bup2A    , display = display.none)
-plot(Bdn2A       , 'Bdn2A'      , color_Bdn2A    , display = display.none)
-plot(avgA2B      , 'avgA2B'     , color_avgA2B   , display = display.none)
-plot(avgAup2B    , 'avgAup2B'   , color_avgAup2B , display = display.none)
-plot(avgAdn2B    , 'avgAdn2B'   , color_avgAdn2B , display = display.none)
-plot(avgB2A      , 'avgB2A'     , color_avgB2A   , display = display.none)
-plot(avgBup2A    , 'avgBup2A'   , color_avgBup2A , display = display.none)
-plot(avgBdn2A    , 'avgBdn2A'   , color_avgBdn2A , display = display.none)
+plot(rhoA2B      , 'rhoA2B'     , color_rhoA2B   , style = plot.style_stepline, display = display.none)
+plot(rhoAup2B    , 'rhoAup2B'   , color_rhoAup2B , style = plot.style_stepline, display = display.none)
+plot(rhoAdn2B    , 'rhoAdn2B'   , color_rhoAdn2B , style = plot.style_stepline, display = display.none)  
+plot(rhoB2A      , 'rhoB2A'     , color_rhoB2A   , style = plot.style_stepline, display = display.none)
+plot(rhoBup2A    , 'rhoBup2A'   , color_rhoBup2A , style = plot.style_stepline, display = display.none)
+plot(rhoBdn2A    , 'rhoBdn2A'   , color_rhoBdn2A , style = plot.style_stepline, display = display.none)
+plot(A2B         , 'A2B'        , color_A2B      , style = plot.style_stepline, display = display.none)
+plot(Aup2B       , 'Aup2B'      , color_Aup2B    , style = plot.style_stepline, display = display.none)
+plot(Adn2B       , 'Adn2B'      , color_Adn2B    , style = plot.style_stepline, display = display.none)
+plot(B2A         , 'B2A'        , color_B2A      , style = plot.style_stepline, display = display.none)
+plot(Bup2A       , 'Bup2A'      , color_Bup2A    , style = plot.style_stepline, display = display.none)
+plot(Bdn2A       , 'Bdn2A'      , color_Bdn2A    , style = plot.style_stepline, display = display.none)
+plot(avgA2B      , 'avgA2B'     , color_avgA2B   , style = plot.style_stepline) //, display = display.none)
+plot(avgAup2B    , 'avgAup2B'   , color_avgAup2B , style = plot.style_stepline, display = display.none)
+plot(avgAdn2B    , 'avgAdn2B'   , color_avgAdn2B , style = plot.style_stepline, display = display.none)
+plot(avgB2A      , 'avgB2A'     , color_avgB2A   , style = plot.style_stepline)//, display = display.none)
+plot(avgBup2A    , 'avgBup2A'   , color_avgBup2A , style = plot.style_stepline, display = display.none)
+plot(avgBdn2A    , 'avgBdn2A'   , color_avgBdn2A , style = plot.style_stepline, display = display.none)
 
 
 

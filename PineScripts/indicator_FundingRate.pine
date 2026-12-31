@@ -6,17 +6,17 @@ indicator("FundingRate", precision = 3)
 import Victortian1987/wkFunctions/55 as wkFunc 
 //#endregion // wkFunc
 
-string IfNoThenAlter        = input.string("NO" , options = ["NO", "YES"]                )
-string AlterEX              = input.string("NO" , options = ["NO","BINANCE", "OKX"]      )
-string AlterCurrency        = input.string("NO" , options = ["NO","USDT", "USDC", "USD"] )
-int    fundingHoursInterval = input.int(8, display = display.none)
+string IfNoThenAlter        = input.string("YES"        , options = ["NO", "YES"]                   )
+string AlterEX              = input.string("BINANCE"    , options = ["NO","BINANCE", "OKX"]         )
+string AlterCurrency        = input.string("USDT"       , options = ["NO","USDT", "USDC", "USD"]    )
+int    fundingHoursInterval = input.int   (8                                                        )
 
 simple string tickerstdID = ticker.standard()
 
 simple bool ifNoThenAlter = IfNoThenAlter == "YES"
 simple bool isThisPerp    = str.endswith(tickerstdID, ".P")
 
-float fr = na
+float fr        = na
 float frReal    = na
 float APR       = na
 
@@ -42,16 +42,9 @@ fr      := ifNoThenAlter and na(fr)     ? fr_alter      : fr
 frReal  := ifNoThenAlter and na(frReal) ? frReal_alter  : frReal
 APR     := ifNoThenAlter and na(APR)    ? APR_alter     : APR
 
-plot(APR    * 100 , "APR"    , APR    > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none     )
 plot(fr     * 100 , "fr"     , fr     > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline                             )
-plot(frReal * 100 , "frReal" , frReal > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, linewidth=4                )
+plot(frReal * 100 , "frReal" , frReal > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, linewidth=2                )
+plot(APR    * 100 , "APR"    , APR    > 0 ?color.red : color.green  , precision = 3 , format = format.percent , style = plot.style_stepline, display = display.none     )
 
 hline(0, '0')
-
-
-
-
-
-
-
 

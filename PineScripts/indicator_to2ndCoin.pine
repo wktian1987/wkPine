@@ -1,7 +1,7 @@
 //@version=6
 indicator("to2ndCoin")
 
-import Victortian1987/wkFunctions/8 as wkFunc
+import Victortian1987/wkFunctions/55 as wkFunc
 
 
 to2ndCoin = input.symbol('CRYPTO:BTCUSD')
@@ -25,8 +25,8 @@ if str.contains(syminfo.tickerid, "XAUTUSD")        or
    str.contains(syminfo.tickerid, "KAGUSD") 
     CNY_R := CNY_R / 31.1035
 float toCNY = close * CNY_R
-plot(toCNY, title = "toCNY", color = toCNY > toCNY[1] ? color.green : color.red)
+plot(toCNY, title = "toCNY", color = toCNY > toCNY[1] ? color.green : color.red, style = plot.style_stepline, display = display.none)
 
 
 float to2nd   = close / secondPrice
-plot(to2nd, "to2nd", to2nd > to2nd[1] ? color.green : color.red)
+plot(to2nd, "to2nd", to2nd > to2nd[1] ? color.green : color.red, style=plot.style_stepline)
