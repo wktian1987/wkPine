@@ -3,7 +3,7 @@
 // @description - wkFunc
 
 library("wkFunctions")
-// import Victortian1987/wkFunctions/55 as wkFunc
+// import Victortian1987/wkFunctions/56 as wkFunc
 
 // syminfo: 
 // tickerid: BINANCE:BTCUSDT.P
@@ -988,17 +988,22 @@ plot(targetDnPrice, 'targetDnPrice', color_targetDnPrice, display = display.none
 string referTicker = input.symbol("NASDAQ:QQQ", "referTicker" , display = display.none, group='referBackgroundColor')
 bool   showBackground      = input.bool(true, "showBackground", display = display.none, group='referBackgroundColor')
 color  backgroundColor       = input.color(color.new(color.red, 91), "backgroundColor", display = display.none, group='referBackgroundColor')
-[referClose, referTime, referVol] = request.security(
-     referTicker,
-     timeframe.period,
-     [close, time, volume],
-     lookahead = barmerge.lookahead_off
- )
-bool referHasPrice      = not na(referClose) and referClose > 0
-bool referBarChanged    = ta.change(referTime) != 0
-bool timeAligned        = not na(referTime) and referTime == time
-// 推荐：对齐时间 + 有效价格 +（历史看 Bar 推进，实时兼顾非零成交）
-bool referActive = timeAligned and referHasPrice and (referBarChanged or (barstate.isrealtime and nz(referVol, 0) > 0))
+
+export IfWithBackgroundColor(simple string referTicker) =>
+    [referClose, referTime, referVol] = request.security(
+         referTicker,
+         timeframe.period,
+         [close, time, volume],
+         lookahead = barmerge.lookahead_off
+     )
+    bool referHasPrice      = not na(referClose) and referClose > 0
+    bool referBarChanged    = ta.change(referTime) != 0
+    bool timeAligned        = not na(referTime) and referTime == time
+    // 推荐：对齐时间 + 有效价格 +（历史看 Bar 推进，实时兼顾非零成交）
+    bool referActive = timeAligned and referHasPrice and (referBarChanged or (barstate.isrealtime and nz(referVol, 0) > 0))
+    referActive
+bool referActive = IfWithBackgroundColor(referTicker)
+
 bgcolor(showBackground and referActive ? backgroundColor : na)
 //#endregion // referBackgroundColor
 

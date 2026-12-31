@@ -1,0 +1,14 @@
+//@version=6
+indicator("referBackgroundColor", overlay = true)
+
+import Victortian1987/wkFunctions/56 as wkFunc
+
+string referTicker = input.symbol("NASDAQ:QQQ", "referTicker" )//, display = display.none) //, group='referBackgroundColor')
+bool   showBackground      = input.bool(true, "showBackground", display = display.none) //, group='referBackgroundColor')
+color  backgroundColor       = input.color(color.new(color.red, 91), "backgroundColor") //, display = display.none, group='referBackgroundColor')
+
+bool referActive = wkFunc.IfWithBackgroundColor(referTicker)
+
+bgcolor(showBackground and referActive ? backgroundColor : na)
+
+

@@ -1,30 +1,25 @@
 //@version=6
 indicator("wkVOL")
 
-import Victortian1987/wkFunctions/42 as wkFunc
+import Victortian1987/wkFunctions/56 as wkFunc
 
 MA = input.string("EMAshare", options = ['SMAshare', 'EMAshare', 'WMAshare'], display = display.none)
 higherBarN      = input.int(200, 'higherBarN')
 HigherTimeframe = input.string('asChart', 'HigherTimeframe', options=['asChart', '30M', '1H', '2H', '3H', '4H', '5H', '8H', '12H', '1D', '2D', '1W'])
-[higherTimeframe, higherOverBarN, higherTimeframeMulti] = wkFunc.HigherTimeframeValid(higherBarN, HigherTimeframe)
+[higherTimeframe, higherTimeframeMulti] = wkFunc.HigherTimeframeValid(HigherTimeframe)
 
-float uVolume = switch syminfo.volumetype
-    'base'      =>  ohlc4 * volume
-    // 'quote'     =>  volume // 既然默认是volume 这里的判断无意义
-    // 'tick'      =>  volume // 既然默认是volume 这里的判断无意义
-    // 'n/a'       =>  volume // 既然默认是volume 这里的判断无意义
-    =>              volume
-plot(uVolume, 'uVolume', close > close[1] ?color.green :color.red, style=plot.style_columns, precision = 0)
+float qVolume = wkFunc.quoteVolume()
+plot(qVolume, 'qVolume', close > close[1] ?color.green :color.red, style=plot.style_columns, precision = 0)
 
-float uVolumeMA = switch MA
-    'SMAshare' => wkFunc.WKSMA(uVolume, higherBarN)
-    'EMAshare' => wkFunc.WKEMA(uVolume, higherBarN)
-    'WMAshare' => wkFunc.WKWMA(uVolume, higherBarN)
-float higher_1_uVolumeMA = request.security(syminfo.tickerid, higherTimeframe, uVolumeMA[1], lookahead = barmerge.lookahead_on)
+float qVolumeMA = switch MA
+    'SMAshare' => wkFunc.WKSMA(qVolume, higherBarN)
+    'EMAshare' => wkFunc.WKEMA(qVolume, higherBarN)
+    'WMAshare' => wkFunc.WKWMA(qVolume, higherBarN)
+float higher_1_qVolumeMA = request.security(syminfo.tickerid, higherTimeframe, qVolumeMA[1], lookahead = barmerge.lookahead_on)
 
-float higher_1_uVolumeMA_share = higher_1_uVolumeMA / higherTimeframeMulti
+float higher_1_qVolumeMA_share = higher_1_qVolumeMA / higherTimeframeMulti
 
-plot(higher_1_uVolumeMA_share, "uVlmMA", color = color.yellow, style = plot.style_stepline , precision = 0)
+plot(higher_1_qVolumeMA_share, "qVlmMA", color = color.yellow, style = plot.style_stepline , precision = 0)
 
 var label infoLabel = na
 simple string msg = "volumetype: " + syminfo.volumetype
@@ -32,12 +27,27 @@ if barstate.islast
     label.delete(infoLabel)
     infoLabel := label.new(
          x         = bar_index,
-         y         = higher_1_uVolumeMA_share,
+         y         = higher_1_qVolumeMA_share,
          text      = msg,
          style     = label.style_label_down,
          color     = color.new(color.blue, 15),
          textcolor = color.white,
          size      = size.small
      )
+
+
+//#region // referBackgroundColor
+string referTicker = input.symbol("NASDAQ:QQQ", "referTicker" , display = display.none, group='referBackgroundColor')
+bool   showBackground      = input.bool(true, "showBackground", display = display.none, group='referBackgroundColor')
+color  backgroundColor       = input.color(color.new(color.red, 91), "backgroundColor", display = display.none, group='referBackgroundColor')
+
+bool referActive = wkFunc.IfWithBackgroundColor(referTicker)
+
+bgcolor(showBackground and referActive ? backgroundColor : na)
+//#endregion // referBackgroundColor
+
+
+
+
 
 
